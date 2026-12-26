@@ -111,3 +111,22 @@ itself instead of asking the user. Format per entry:
 - **Source:** design/research-log.md entry 1.4 (finding 2); specs/game-shell-and-flow/spec.md
   "Scene flow and state cleanup".
 - **Task:** 1.4 (applies to 6.1/6.4)
+
+## 2026-12-26 15:30 — No Throttle action despite spec wording "throttle"
+- **Decision:** design.md Decision 7 lists exactly the actions Steer, Trick, Pause,
+  Navigate, Submit, Cancel, NextTab, PrevTab — no Throttle. watercraft-control/spec.md
+  "Input action abstraction" mentions throttle, but "Automatic acceleration" in the same
+  spec forbids a held throttle button, so no throttle action is created; A maps to Trick
+  (racing) and Submit (menus) per WR64 menu usage (research-log 1.5).
+- **Source:** design.md Decision 7; specs/watercraft-control/spec.md "Automatic acceleration".
+- **Task:** 1.5
+
+## 2026-12-26 15:30 — Escape bound to both Pause and Cancel; tabs gamepad-only
+- **Decision:** design §7 keyboard list (arrows/WASD, Space, Escape, Enter) has no
+  dedicated cancel or tab key, so Escape is bound to Pause and Cancel (context decides:
+  race HUD reads Pause, menus read Cancel), and NextTab/PrevTab are bound to gamepad
+  RB/LB only. Later UI tasks may extend keyboard tab bindings without changing the asset
+  schema.
+- **Source:** design.md Decision 7; specs/game-shell-and-flow/spec.md "Full gamepad menu
+  navigation" (gamepad-only requirement).
+- **Task:** 1.5

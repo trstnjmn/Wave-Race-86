@@ -76,3 +76,21 @@ Rules:
   order in GameFlow.cs; no spec change. The WR64 "return to title screen" quit
   behaviour differs from our spec (Menu scene) — spec is binding, noted here and
   in assumptions-log.md for task 6.1/6.4.
+
+## 1.5 — Controller functions and menu buttons
+- **Query:** Wave Race 64 controls manual A B button accelerate jump start pause
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf,
+  https://strategywiki.org/wiki/Wave_Race_64/Controls,
+  https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/3344
+- **Findings:**
+  1. Manual: A/Z = throttle, B = dampen waves, R = slide, Control Stick = handling,
+     D-pad = menu cursor only, Start = pause — so in menus A confirms and B cancels,
+     matching our Submit=A / Cancel=B gamepad binding.
+  2. Manual/FAQ: D-pad is not used for racing (only menus), steering is the analog
+     stick — matches binding Steer to left stick + D-pad (D-pad still usable, harmless).
+  3. WR64 had no throttle-less cruise (A held to move); our spec makes acceleration
+     automatic (watercraft-control/spec.md "Automatic acceleration"), so the WR64
+     throttle button maps to our Trick action instead (no Throttle action in design §7).
+- **Applied:** gamepad bindings A=buttonSouth (Trick+Submit), B=buttonEast (Cancel),
+  Start=start (Pause), LB/RB=buttonLeft/buttonRight (Prev/NextTab); keyboard per
+  design §7 (arrows/WASD, Space, Escape, Enter). No spec change.
