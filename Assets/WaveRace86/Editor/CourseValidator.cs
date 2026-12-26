@@ -14,6 +14,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEditor;
 using UnityEngine;
 using WaveRace86;
@@ -84,6 +85,8 @@ public static class CourseValidator
                                     $"{CourseLibrary.ResourcesFolder}.");
             }
         }
+
+        ValidateEnvironmentIdentity(all);
 
         ValidateCircuits();
 
@@ -189,6 +192,14 @@ public static class CourseValidator
         if (course.BestLapSeconds < 0f)
         {
             throw new Exception($"Course '{id}': BestLapSeconds must be ≥ 0.");
+        }
+
+        // Environment identity (spec "Environment identity", task 4.3): every
+        // course owns a prop set; `None` is the unassigned sentinel.
+        if (course.Environment.PropSet == CoursePropSet.None)
+        {
+            throw new Exception($"Course '{id}': Environment.PropSet is unassigned (None) — " +
+                                "every course needs its own low-poly prop set.");
         }
 
         if (id == OpenAreaId)
@@ -381,6 +392,53 @@ public static class CourseValidator
         Vector2 dir = (bestB - bestA).normalized;
         laneStart = bestClosest - dir * BuoyLaneExtent;
         laneEnd = bestClosest + dir * BuoyLaneExtent;
+    }
+
+    // ---------- environment identity (task 4.3, spec "Environment identity") ----------
+
+    /// <summary>
+    /// Each course SHALL have its own sky, fog, lighting color, water tint and
+    /// prop set so the courses are visually distinguishable. Rejects two
+    /// courses that share the same full identity tuple. Also used by
+    /// WaveRace86SelfTest on the loaded assets.
+    /// </summary>
+    public static void ValidateEnvironmentIdentity(IReadOnlyList<CourseDefinition> courses)
+    {
+        var byIdentity = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (CourseDefinition course in courses)
+        {
+            if (course == null)
+            {
+                throw new Exception("ValidateEnvironmentIdentity: null course in the list.");
+            }
+            string key = EnvironmentIdentityKey(course.Environment);
+            if (byIdentity.TryGetValue(key, out string other))
+            {
+                throw new Exception(
+                    $"Courses '{other}' and '{course.CourseId}' share the same environment " +
+                    "identity (sky/fog/light/water tint/prop set) — every course needs its own " +
+                    "look (spec 'Environment identity').");
+            }
+            byIdentity[key] = course.CourseId;
+        }
+    }
+
+    private static string EnvironmentIdentityKey(CourseEnvironment env)
+    {
+        return string.Join("|", CultureInfo.InvariantCulture,
+            env.SkyColor.r.ToString("F4", CultureInfo.InvariantCulture),
+            env.SkyColor.g.ToString("F4", CultureInfo.InvariantCulture),
+            env.SkyColor.b.ToString("F4", CultureInfo.InvariantCulture),
+            env.FogColor.r.ToString("F4", CultureInfo.InvariantCulture),
+            env.FogColor.g.ToString("F4", CultureInfo.InvariantCulture),
+            env.FogColor.b.ToString("F4", CultureInfo.InvariantCulture),
+            env.LightColor.r.ToString("F4", CultureInfo.InvariantCulture),
+            env.LightColor.g.ToString("F4", CultureInfo.InvariantCulture),
+            env.LightColor.b.ToString("F4", CultureInfo.InvariantCulture),
+            env.WaterTint.r.ToString("F4", CultureInfo.InvariantCulture),
+            env.WaterTint.g.ToString("F4", CultureInfo.InvariantCulture),
+            env.WaterTint.b.ToString("F4", CultureInfo.InvariantCulture),
+            env.PropSet.ToString());
     }
 
     // ---------- circuit composition (course-layouts.md, authoritative) ----------

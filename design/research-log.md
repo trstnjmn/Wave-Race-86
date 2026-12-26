@@ -335,3 +335,25 @@ Rules:
   check — the boundary polygon must be a simple closed loop enclosing a real water region. The 6 m
   obstacle safety radius from 4.1 stays the binding point-radius rule (4.1 addendum). No spec
   conflict; lane geometry constants are logged in design/assumptions-log.md.
+
+## 4.3 — Wave conditions and per-course environment identity
+- **Queries:** "Wave Race 64 courses list environment weather Frostpoint Cove Coral Bay different sky
+  lighting per course"; "Wave Race 64 water waves wave size modes difficulty time trial records"
+- **Sources:** https://en.wikipedia.org/wiki/Wave_Race_64 (course/weather overview),
+  https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual, record display rules)
+- **Findings:**
+  1. Wikipedia: Wave Race 64 has players "race on personal watercraft in different weather conditions
+     and on a variety of courses" — each course carries its own weather/look identity. Backs the
+     "Environment identity" spec requirement: every course gets its own sky, fog, light color, water
+     tint and prop set, authored per course, not one global palette.
+  2. Manual (Time Trials records): "When a record is made with the Normal setting, an 'N' will be
+     displayed next to the picture of the JET SKI watercraft. With custom settings, a 'C' will
+     appear." — WR64 tags records by the setting they were run under. Backs the spec rule that only
+     times under the default wave condition (Normal) are recorded as ranked records; Calm/Wild times
+     must be flagged non-ranked.
+- **Applied:** `Scripts/Courses/WaveConditions.cs` with Calm/Normal/Wild amplitude+frequency values
+  (0.25/0.35, 0.5/0.5, 0.9/0.75 — absolute metres/Hz, Normal = design.md default), an
+  `IsRanked` rule that is true only for the default (Normal), and `CourseEnvironment.PropSet` so each
+  of the 9 courses owns a prop set; CourseValidator enforces prop-set assignment and environment
+  uniqueness across assets. No spec conflict.

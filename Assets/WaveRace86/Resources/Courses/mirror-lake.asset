@@ -106,3 +106,4 @@ MonoBehaviour:
     FogColor: {r: 0.8039216, g: 0.9098039, b: 0.89411765, a: 1}
     LightColor: {r: 0.9490196, g: 1, b: 0.95686275, a: 1}
     WaterTint: {r: 0.18039216, g: 0.49019608, b: 0.41960785, a: 1}
+    PropSet: 6

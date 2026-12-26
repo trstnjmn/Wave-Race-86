@@ -597,3 +597,26 @@ itself instead of asking the user. Format per entry:
 - **Source:** `specs/courses-and-water/spec.md` "Boundary buoys and obstacles", design.md Decision 6,
   research-log 4.2 (manual Course Out / Route Buoy), calibration script `/tmp/opencode/lane_check2.py`.
 - **Task:** 4.2
+
+## 2026-12-26 19:30 — Task 4.3 wave-condition values and prop-set identity
+- **Decision:**
+  1. **Amplitude/frequency are absolute values, not multipliers.** Calm 0.25 m/0.35 Hz, Normal
+     0.5 m/0.5 Hz, Wild 0.9 m/0.75 Hz replace the shared `WaveSettings.WaveHeight`/`WaveFrequency`
+     (waveLength and origin stay). Rationale: design.md Decision 4 says "tilt stays ≤21° even in
+     Wild (amplitude 0.9 m)" and the `WaveSettings` tooltips name 0.25/0.9 as the Calm/Wild amplitudes
+     in metres; Normal 0.5/0.5 equals the design default, so "scaling" = the condition's value is the
+     base the per-course wave zones (BIG/SMALL/RAMP `AmplitudeScale`) then multiply locally.
+  2. **Ranked-record rule lives on WaveConditions:** only `WaveCondition.Normal` (the default)
+     produces ranked times; Calm/Wild runs are flagged non-ranked (`IsRanked == false`), per
+     courses-and-water spec "Wave conditions" and the WR64 manual's N/C record tags (research-log 4.3).
+  3. **One prop set per course.** `CourseEnvironment.PropSet` is a 10-value enum (`None` sentinel +
+     9 course sets: Tropical, SunsetShore, Harbor, CityNeon, Fortress, Lake, PalmAtoll, Frost,
+     DolphinPark) so "each course SHALL have its own ... prop set" holds literally for all 9 assets
+     including dolphin-park; the group-5 art tasks may share meshes between sets.
+  4. **Validator enforcement:** CourseValidator rejects (a) an unassigned (`None`) prop set and
+     (b) two courses sharing the same full environment identity (sky, fog, light, water tint,
+     prop set) — the "8 courses are visually distinguishable" requirement made checkable.
+- **Source:** `specs/courses-and-water/spec.md` "Wave conditions" + "Environment identity";
+  design.md Decision 4; design/course-layouts.md "Common model" (global WaveConditions scale on top
+  of zones); research-log 4.3.
+- **Task:** 4.3

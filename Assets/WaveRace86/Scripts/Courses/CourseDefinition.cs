@@ -101,10 +101,33 @@ namespace WaveRace86
     }
 
     /// <summary>
+    /// Low-poly prop set of a course (courses-and-water spec "Environment
+    /// identity": each course SHALL have its own prop set). One value per
+    /// course so all 9 assets are visually distinguishable; the group-5 art
+    /// tasks may share individual meshes between sets. `None` is an
+    /// unassigned sentinel the CourseValidator rejects.
+    /// </summary>
+    public enum CoursePropSet
+    {
+        None = 0,
+        Tropical,       // coral-bay: palms/rocks on the sandbar
+        SunsetShore,    // amber-bay: sunset-colored rocks/props
+        Harbor,         // harbor-blue: crates, posts, dock rectangles
+        CityNeon,       // neon-city: neon signs, building blocks, parks
+        Fortress,       // fortress-reef: fort walls, pier, green docks
+        Lake,           // mirror-lake: calm lake props, small islets
+        PalmAtoll,      // palm-atoll: palms, beach props, bridge, T-pier
+        Frost,          // frost-coast: ice blocks, glacier, cold rock outcrops
+        DolphinPark,    // dolphin-park: dolphin props, pier/ramp platforms
+    }
+
+    /// <summary>
     /// Per-course environment identity (courses-and-water spec "Environment
-    /// identity"): sky, fog, lighting and water tint. Full prop sets and the
-    /// WaveConditions interplay arrive with task 4.3; the colors are authored
-    /// now so the 8 courses are visually distinguishable from the first asset.
+    /// identity"): sky, fog, lighting color, water tint and low-poly prop set,
+    /// so the 8 championship courses (plus dolphin-park) are visually
+    /// distinguishable. The colors were authored with task 4.1; the prop set
+    /// and the WaveConditions interplay (task 4.3, Scripts/Courses/
+    /// WaveConditions.cs) complete the identity here.
     /// </summary>
     [Serializable]
     public struct CourseEnvironment
@@ -113,6 +136,9 @@ namespace WaveRace86
         public Color FogColor;
         public Color LightColor;
         public Color WaterTint;
+
+        /// <summary>Distinctive low-poly prop set of this course (task 4.3).</summary>
+        public CoursePropSet PropSet;
     }
 
     /// <summary>
@@ -183,7 +209,7 @@ namespace WaveRace86
                   "0 = no record yet. Keyed by (courseId, orientation) at save time.")]
         public float BestLapSeconds;
 
-        [Tooltip("Sky / fog / light / water-tint identity of this course.")]
+        [Tooltip("Sky / fog / light / water-tint / prop-set identity of this course.")]
         public CourseEnvironment Environment;
 
         /// <summary>Total center-line length in metres (0 for open areas).</summary>

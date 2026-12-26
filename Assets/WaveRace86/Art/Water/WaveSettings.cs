@@ -3,9 +3,10 @@
 // design.md Decision 4 coupling contract: `WaveRace86LowPolyWater` (the rendered
 // mesh) and `WaterHeight.Sample` (CPU physics, task 3.2) MUST read the same
 // WaveSettings asset so physics matches the visible surface. Defaults are the
-// design.md Normal values. Calm/Normal/Wild scaling arrives with task 4.3
-// (WaveConditions) and per-course wave zones with task 4.1; this asset carries
-// the single shared parameter set until then.
+// design.md Normal values. The Calm/Normal/Wild amplitude/frequency values are
+// implemented in `Scripts/Courses/WaveConditions.cs` (task 4.3) and per-course
+// wave zones live in `CourseDefinition.WaveZones` (task 4.1); this asset carries
+// the single shared parameter set both sides read.
 
 using UnityEngine;
 

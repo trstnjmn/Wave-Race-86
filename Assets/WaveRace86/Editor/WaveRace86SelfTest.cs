@@ -75,6 +75,11 @@ public static class WaveRace86SelfTest
         // intersecting boundary, zero-length boundary edge) are rejected.
         CheckCourseValidator();
 
+        // Task 4.3: wave conditions (Calm/Normal/Wild amplitude+frequency,
+        // ranked-record rule) and per-course environment identity (prop set
+        // assigned, identities unique across the 9 assets).
+        CheckWaveConditions();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -749,7 +754,7 @@ public static class WaveRace86SelfTest
     /// points (BuildGridMesh/GenerateWaves) and compares EVERY one of the 40,401
     /// deformed mesh vertices against the CPU sample. Covers the design.md
     /// defaults, the Calm/Normal/Wild presets (design.md §4 amplitude/frequency
-    /// scaling; the WaveConditions driver arrives with task 4.3) and a non-zero
+    /// values, implemented as WaveConditions in task 4.3) and a non-zero
     /// waveOriginPosition; assumptions are logged in design/assumptions-log.md
     /// (task 3.2 entries).</summary>
     private static void CheckWaterHeight()
@@ -1547,6 +1552,148 @@ public static class WaveRace86SelfTest
         public bool Cancel { get; set; }
         public bool NextTab { get; set; }
         public bool PrevTab { get; set; }
+    }
+
+    // ---------- task 4.3: wave conditions and environment identity ----------
+
+    /// <summary>
+    /// Task 4.3: `WaveConditions` (Calm/Normal/Wild amplitude+frequency per
+    /// design.md §4, the ranked-record rule from spec "Wave conditions") and
+    /// the per-course environment identity from spec "Environment identity"
+    /// (every course owns a prop set; the 9 identities stay unique).
+    /// </summary>
+    private static void CheckWaveConditions()
+    {
+        // design.md Decision 4 values: amplitude in metres, frequency in Hz.
+        Check("WaveConditions Calm == 0.25 m / 0.35 Hz",
+            Mathf.Approximately(WaveConditions.Amplitude(WaveCondition.Calm), 0.25f) &&
+            Mathf.Approximately(WaveConditions.Frequency(WaveCondition.Calm), 0.35f));
+        Check("WaveConditions Normal == 0.5 m / 0.5 Hz (design default)",
+            Mathf.Approximately(WaveConditions.Amplitude(WaveCondition.Normal), 0.5f) &&
+            Mathf.Approximately(WaveConditions.Frequency(WaveCondition.Normal), 0.5f));
+        Check("WaveConditions Wild == 0.9 m / 0.75 Hz",
+            Mathf.Approximately(WaveConditions.Amplitude(WaveCondition.Wild), 0.9f) &&
+            Mathf.Approximately(WaveConditions.Frequency(WaveCondition.Wild), 0.75f));
+        Check("WaveConditions.Default == Normal",
+            WaveConditions.Default == WaveCondition.Normal);
+
+        // Spec "Wave conditions": only the default condition's times are ranked.
+        Check("Normal (default) times are ranked records",
+            WaveConditions.IsRanked(WaveCondition.Normal));
+        Check("Calm times are not ranked", !WaveConditions.IsRanked(WaveCondition.Calm));
+        Check("Wild times are not ranked", !WaveConditions.IsRanked(WaveCondition.Wild));
+
+        // Apply replaces amplitude/frequency; waveLength and origin stay shared.
+        WaveSettings settings = WaveSettings.CreateDefault();
+        WaveConditions.Apply(WaveCondition.Wild, settings);
+        Check("Apply(Wild) sets 0.9 m / 0.75 Hz on the shared settings",
+            Mathf.Approximately(settings.WaveHeight, 0.9f) &&
+            Mathf.Approximately(settings.WaveFrequency, 0.75f));
+        Check("Apply leaves waveLength and origin untouched",
+            settings.WaveLength == 15f && settings.WaveOriginPosition == Vector3.zero);
+        WaveConditions.Apply(WaveCondition.Calm, settings);
+        Check("Apply(Calm) sets 0.25 m / 0.35 Hz",
+            Mathf.Approximately(settings.WaveHeight, 0.25f) &&
+            Mathf.Approximately(settings.WaveFrequency, 0.35f));
+        WaveConditions.Apply(WaveCondition.Normal, settings);
+        Check("Apply(Normal) restores the design default",
+            Mathf.Approximately(settings.WaveHeight, 0.5f) &&
+            Mathf.Approximately(settings.WaveFrequency, 0.5f));
+        bool threwOnNull = false;
+        try
+        {
+            WaveConditions.Apply(WaveCondition.Normal, null);
+        }
+        catch (ArgumentNullException)
+        {
+            threwOnNull = true;
+        }
+        Check("Apply(null) throws ArgumentNullException", threwOnNull);
+
+        // Environment identity (spec "Environment identity"): every course owns
+        // a prop set and no two courses share the full identity tuple.
+        CourseLibrary.ClearCache();
+        IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
+        var propSets = new HashSet<CoursePropSet>();
+        bool allAssigned = true;
+        foreach (CourseDefinition course in courses)
+        {
+            if (course == null || course.Environment.PropSet == CoursePropSet.None)
+            {
+                allAssigned = false;
+            }
+            else
+            {
+                propSets.Add(course.Environment.PropSet);
+            }
+        }
+        Check("All 9 courses own a prop set (none unassigned)", allAssigned && courses.Count == 9);
+        Check("All 9 prop sets are distinct", propSets.Count == 9);
+
+        try
+        {
+            CourseValidator.ValidateEnvironmentIdentity(courses);
+            Check("CourseValidator accepts the 9 unique environment identities", true);
+        }
+        catch (Exception e)
+        {
+            Fail($"CourseValidator accepts the 9 unique environment identities — {e.Message}");
+        }
+
+        // Spec scenario "Frost coast look": frost-coast differs visibly from
+        // coral-bay (cold sky, pale water tint, ice props vs tropical props).
+        CourseDefinition coral = null;
+        CourseDefinition frost = null;
+        foreach (CourseDefinition course in courses)
+        {
+            if (course == null)
+            {
+                continue;
+            }
+            if (course.CourseId == "coral-bay")
+            {
+                coral = course;
+            }
+            else if (course.CourseId == "frost-coast")
+            {
+                frost = course;
+            }
+        }
+        Check("Frost-coast scenario: coral-bay and frost-coast loaded", coral != null && frost != null);
+        if (coral != null && frost != null)
+        {
+            Check("Frost-coast sky differs from coral-bay",
+                frost.Environment.SkyColor != coral.Environment.SkyColor);
+            Check("Frost-coast water tint differs from coral-bay",
+                frost.Environment.WaterTint != coral.Environment.WaterTint);
+            Check("Frost-coast props (Frost) differ from coral-bay props (Tropical)",
+                frost.Environment.PropSet == CoursePropSet.Frost &&
+                coral.Environment.PropSet == CoursePropSet.Tropical);
+        }
+
+        // Rejection: two courses sharing one environment identity.
+        if (coral != null)
+        {
+            CourseDefinition duplicate = CopyCourse(coral);
+            duplicate.CourseId = "coral-bay-duplicate";
+            duplicate.DisplayName = "Coral Bay Duplicate";
+            try
+            {
+                CourseValidator.ValidateEnvironmentIdentity(
+                    new List<CourseDefinition> { coral, duplicate });
+                Fail("duplicate environment identity — validator accepted the pair");
+            }
+            catch (Exception e)
+            {
+                Check("duplicate environment identity rejected",
+                    e.Message.Contains("share the same environment"));
+            }
+
+            // Rejection: an unassigned prop set fails the per-course validator.
+            CourseDefinition noProps = CopyCourse(coral);
+            noProps.Environment.PropSet = CoursePropSet.None;
+            CheckCourseRejected("course without a prop set", noProps, "unassigned");
+        }
     }
 
     // ---------- task 4.2: course validation gate ----------

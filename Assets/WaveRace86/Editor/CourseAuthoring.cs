@@ -167,12 +167,13 @@ public static class CourseAuthoring
     }
 
     private static void SetEnvironment(CourseDefinition course, uint sky, uint fog,
-        uint light, uint waterTint)
+        uint light, uint waterTint, CoursePropSet propSet)
     {
         course.Environment.SkyColor = Hex(sky);
         course.Environment.FogColor = Hex(fog);
         course.Environment.LightColor = Hex(light);
         course.Environment.WaterTint = Hex(waterTint);
+        course.Environment.PropSet = propSet;
     }
 
     // ---------- geometry helpers ----------
@@ -378,7 +379,7 @@ public static class CourseAuthoring
         AddZone(c, WaveZoneKind.Ramp, "SE corner jump", RampScale,
             V(90f, -110f), V(150f, -110f), V(150f, -55f), V(90f, -55f));
 
-        SetEnvironment(c, 0x7EC8E3, 0xBFE3F0, 0xFFF4D6, 0x1F8A8C);
+        SetEnvironment(c, 0x7EC8E3, 0xBFE3F0, 0xFFF4D6, 0x1F8A8C, CoursePropSet.Tropical);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -436,7 +437,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Rock, -140f, 90f, 2.5f);
         AddObstacle(c, ObstacleKind.Rock, 85f, -130f, 2.5f);
 
-        SetEnvironment(c, 0xF2A65A, 0xF5C89A, 0xFFD9A8, 0x2A6F77);
+        SetEnvironment(c, 0xF2A65A, 0xF5C89A, 0xFFD9A8, 0x2A6F77, CoursePropSet.SunsetShore);
         c.Buoys = SampleBuoys(c, 12);
         return c;
     }
@@ -499,7 +500,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Rock, 180f, 50f, 2.5f);
         AddObstacle(c, ObstacleKind.Rock, 176f, 80f, 2.5f);
 
-        SetEnvironment(c, 0xA8DCE0, 0xCDE8E4, 0xF2FFF4, 0x2E7D6B);
+        SetEnvironment(c, 0xA8DCE0, 0xCDE8E4, 0xF2FFF4, 0x2E7D6B, CoursePropSet.Lake);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -564,7 +565,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Rock, -60f, -140f, 2.5f);
         AddObstacle(c, ObstacleKind.Rock, 150f, -95f, 2.5f);
 
-        SetEnvironment(c, 0x8FC9E8, 0xC5E2F0, 0xFFF2CC, 0x1E6F8E);
+        SetEnvironment(c, 0x8FC9E8, 0xC5E2F0, 0xFFF2CC, 0x1E6F8E, CoursePropSet.Fortress);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -628,7 +629,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Crate, 95f, -45f, 2f);
         AddObstacle(c, ObstacleKind.Crate, -120f, 40f, 2f);
 
-        SetEnvironment(c, 0x87CEEB, 0xBFE0EE, 0xFFF8E7, 0x2A7F9E);
+        SetEnvironment(c, 0x87CEEB, 0xBFE0EE, 0xFFF8E7, 0x2A7F9E, CoursePropSet.Harbor);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -692,7 +693,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Rock, 120f, 80f, 2.5f);
         AddObstacle(c, ObstacleKind.Rock, -40f, -160f, 2.5f);
 
-        SetEnvironment(c, 0x5B4A8A, 0x8A6FA8, 0xFFC9E8, 0x3A2E6E);
+        SetEnvironment(c, 0x5B4A8A, 0x8A6FA8, 0xFFC9E8, 0x3A2E6E, CoursePropSet.CityNeon);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -757,7 +758,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.IceBlock, 100f, -20f, 3f);
         AddObstacle(c, ObstacleKind.IceBlock, -40f, 108f, 3f);
 
-        SetEnvironment(c, 0xBFD8E8, 0xD8E8F0, 0xEAF4FF, 0x4A7A9E);
+        SetEnvironment(c, 0xBFD8E8, 0xD8E8F0, 0xEAF4FF, 0x4A7A9E, CoursePropSet.Frost);
         c.Buoys = SampleBuoys(c, 8);
         return c;
     }
@@ -828,7 +829,7 @@ public static class CourseAuthoring
         AddObstacle(c, ObstacleKind.Rock, 180f, -50f, 2.5f);
         AddObstacle(c, ObstacleKind.Rock, 40f, -145f, 2.5f);
 
-        SetEnvironment(c, 0x6FC3E8, 0xB8E4F0, 0xFFF6D8, 0x18A0A8);
+        SetEnvironment(c, 0x6FC3E8, 0xB8E4F0, 0xFFF6D8, 0x18A0A8, CoursePropSet.PalmAtoll);
         c.Buoys = SampleBuoys(c, 10);
         return c;
     }
@@ -893,7 +894,7 @@ public static class CourseAuthoring
         AddZone(c, WaveZoneKind.Ramp, "SE inner jump", RampScale,
             V(25f, -55f), V(55f, -55f), V(55f, -25f), V(25f, -25f));
 
-        SetEnvironment(c, 0x7ECDE8, 0xC2E8F2, 0xFFFBE8, 0x1560A8);
+        SetEnvironment(c, 0x7ECDE8, 0xC2E8F2, 0xFFFBE8, 0x1560A8, CoursePropSet.DolphinPark);
         return c;
     }
 }
