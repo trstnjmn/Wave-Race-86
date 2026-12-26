@@ -786,3 +786,21 @@ itself instead of asking the user. Format per entry:
 - **Source:** specs/art-assets/spec.md "Reference-image-based jetskis and riders";
   design.md Decision §5; design/references/stunts.jpg stickers; RiderDefinition.cs roster.
 - **Task:** 5.1
+
+## 2026-12-26 — Buoy letters/arrows without textures
+- **Question:** The art pipeline bakes color as vertex colors (materials come in
+  task 5.3/5.4); how should the "R"/"L" letters, arrows and checkered gate be
+  expressed on the meshes?
+- **Decision:** Build the letters as block letters from small black boxes on the
+  buoy head front face, the pass-direction arrows as flat cream (L) / red (R)
+  arrow fins on the buoy tail, and the gate checker as alternating white/black
+  box segments on the pillars. No textures are generated; the vertex-color
+  pipeline stays intact and the 5.3 material pass can add UVs later if needed.
+  Obstacle mesh names follow the `ObstacleKind` enum one-to-one
+  (Rock/Mine/IceBlock/Crate) so the future scene builder can map kind → mesh
+  without a lookup table. Island is a single faceted sand-topped mound
+  (`Island_Mound`); the ramp is a kick wedge (`Ramp_Jump`).
+- **Source:** specs/art-assets/spec.md "Buoy and gate markers" and "Procedural
+  mesh generation"; design/references/boje links.png, boje_rechts.png;
+  MeshGenerator.cs 5.1 vertex-color builder.
+- **Task:** 5.2

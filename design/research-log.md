@@ -475,3 +475,28 @@ Rules:
   dark/checkered, Sunny red/yellow). Reference color blocking read from
   design/references/stunts.jpg (soundtrack sticker sheet, 8 rider stickers) and
   design/references/n64_waverace_label.jpg. No logos/decals copied. No spec conflict.
+
+## 5.2 — Buoy, gate, island and obstacle visuals from references
+- **Query:** Wave Race 64 buoy design red yellow buoy pass right left arrow
+- **Sources:** https://www.oldschoolgamermagazine.com/nintendo-64-chronicles-2-mortal-kombat-trilogy-wave-race-64 ,
+  https://archive.org/download/Nintendo64Manuals_201812/Wave%20Race%2064%20%28USA%29%20%28Rev%20A%29_text.pdf ,
+  https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/35473
+- **Findings:**
+  1. The route buoys carry their pass-side letter visibly on the buoy itself
+     ("a yellow buoy … it has left written on it … L"); red = pass right,
+     yellow = pass left (Old School Gamer Magazine, USA manual text).
+  2. Pink buoys line the course perimeter; leaving them starts the Course Out
+     counter (manual: "outside the pink buoys that surround the course
+     perimeter"), so perimeter buoys are a distinct small-pink-sphere look.
+  3. Course obstacles in WR64 are rocks, mines, crates and ice-style blocks,
+     and obstacle/crate counts increase with difficulty (GameFAQs Drake Lake
+     FAQ: "mine", "crates … increase with higher difficulty") — matches our
+     `ObstacleKind` enum (Rock, Mine, IceBlock, Crate).
+- **Applied:** MeshGenerator gains `Buoy_RedR` (red head, black "R", striped
+  tail, right arrow), `Buoy_YellowL` (yellow head, black "L", striped tail,
+  left arrow), `Buoy_PinkPerimeter` (small pink sphere), `Gate_StartFinish`
+  (checkered pillars + banner + direction arrow), `Island_Mound`, `Ramp_Jump`
+  and one mesh per `ObstacleKind` (`Obstacle_Rock/Mine/IceBlock/Crate`).
+  Semantics follow `design/references/boje links.png` / `boje_rechts.png`
+  (yellow L + left arrow, red R + right arrow, pink perimeter spheres).
+  No spec conflict.

@@ -1,10 +1,21 @@
-// Wave Race 86 — procedural jetski hull and rider body meshes (OpenSpec task 5.1).
+// Wave Race 86 — procedural jetski hull, rider body and course-prop meshes
+// (OpenSpec tasks 5.1 and 5.2).
 //
 // Builds 4 faceted jetski hulls (white/red, blue/purple, dark/checkered,
-// red/yellow) and 4 rider bodies (distinct helmets/suit colors/poses) from
-// primitive polygon meshes and saves them as .asset meshes under
-// Assets/WaveRace86/Art/Meshes/ (specs/art-assets/spec.md "Procedural mesh
-// generation", "Reference-image-based jetskis and riders").
+// red/yellow), 4 rider bodies (distinct helmets/suit colors/poses) and the
+// course props of task 5.2 — route buoys, perimeter buoys, Start/Finish gate,
+// island, ramp and one obstacle mesh per ObstacleKind — from primitive polygon
+// meshes and saves them as .asset meshes under Assets/WaveRace86/Art/Meshes/
+// (specs/art-assets/spec.md "Procedural mesh generation", "Reference-image-
+// based jetskis and riders", "Buoy and gate markers").
+//
+// Task 5.2 prop semantics follow design/references/boje links.png (yellow "L"
+// buoy, left arrow) and boje_rechts.png (red "R" buoy, right arrow): the route
+// buoys carry their pass-side letter as black block letters on the head front,
+// a yellow/black striped tail cone in travel direction and a flat arrow fin
+// (cream = left, red = right); the perimeter buoy is a small plain pink sphere
+// (manual: pink buoys surround the course perimeter); the Start/Finish gate is
+// two checkered pillars with a checkered banner and a direction arrow.
 //
 // Design inputs are the reference images in design/references/:
 //   stunts.jpg            — soundtrack sticker sheet (PCCG-00425) with 8 rider
@@ -53,6 +64,15 @@ public static class MeshGenerator
     private static readonly Color32 Green  = new Color32(62, 158, 72, 255);
     private static readonly Color32 Teal   = new Color32(42, 168, 160, 255);
     private static readonly Color32 Orange = new Color32(238, 122, 32, 255);
+    // Task 5.2 prop palette (sampled from boje links.png / boje_rechts.png).
+    private static readonly Color32 Pink   = new Color32(222, 116, 186, 255);
+    private static readonly Color32 Cream  = new Color32(240, 234, 208, 255);
+    private static readonly Color32 IceBlue = new Color32(168, 216, 238, 255);
+    private static readonly Color32 IceWhite = new Color32(224, 242, 250, 255);
+    private static readonly Color32 RockGray = new Color32(128, 124, 118, 255);
+    private static readonly Color32 RockDark = new Color32(92, 90, 86, 255);
+    private static readonly Color32 Sand   = new Color32(226, 196, 132, 255);
+    private static readonly Color32 Brown  = new Color32(150, 102, 56, 255);
 
     /// <summary>Hull asset names, paired with the rider ids in
     /// RiderDefinition.DefaultRoster.</summary>
@@ -73,7 +93,30 @@ public static class MeshGenerator
         "Rider_Sunny",
     };
 
-    /// <summary>Builds all 8 meshes and writes them as .asset files.</summary>
+    /// <summary>Course buoy asset names (task 5.2): red "R" (pass right),
+    /// yellow "L" (pass left) and the small pink perimeter buoy.</summary>
+    public static readonly string[] BuoyNames =
+    {
+        "Buoy_RedR",
+        "Buoy_YellowL",
+        "Buoy_PinkPerimeter",
+    };
+
+    /// <summary>Course prop asset names (task 5.2): Start/Finish gate, island,
+    /// ramp and one obstacle mesh per <c>ObstacleKind</c>.</summary>
+    public static readonly string[] PropNames =
+    {
+        "Gate_StartFinish",
+        "Island_Mound",
+        "Ramp_Jump",
+        "Obstacle_Rock",
+        "Obstacle_Mine",
+        "Obstacle_IceBlock",
+        "Obstacle_Crate",
+    };
+
+    /// <summary>Builds all hull, rider and course-prop meshes and writes them
+    /// as .asset files.</summary>
     public static void Build()
     {
         if (!AssetDatabase.IsValidFolder(MeshFolder))
@@ -96,6 +139,18 @@ public static class MeshGenerator
         written.Add(BuildRider(RiderNames[1], Teal,  Purple, Purple, HelmetKind.Angular, Pose.Leaning));
         written.Add(BuildRider(RiderNames[2], White,  Green,  Dark,  HelmetKind.FullFace, Pose.Crouching));
         written.Add(BuildRider(RiderNames[3], Yellow, Red,   Yellow, HelmetKind.OpenFace, Pose.Standing));
+
+        // Task 5.2 course props: buoys, gate, island, ramp, obstacles.
+        written.Add(BuildRouteBuoy(BuoyNames[0], Red,    passRight: true));  // "R", pass right
+        written.Add(BuildRouteBuoy(BuoyNames[1], Yellow, passRight: false)); // "L", pass left
+        written.Add(BuildPerimeterBuoy(BuoyNames[2]));
+        written.Add(BuildGate(PropNames[0]));
+        written.Add(BuildIsland(PropNames[1]));
+        written.Add(BuildRamp(PropNames[2]));
+        written.Add(BuildObstacle(PropNames[3]));
+        written.Add(BuildObstacle(PropNames[4]));
+        written.Add(BuildObstacle(PropNames[5]));
+        written.Add(BuildObstacle(PropNames[6]));
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -296,6 +351,283 @@ public static class MeshGenerator
         return WriteMesh(name, b.ToMesh(name));
     }
 
+    // ------------------------------------------------------- course props (5.2)
+
+    /// <summary>
+    /// Route buoy per boje links.png / boje_rechts.png: faceted head with the
+    /// pass-side letter (black block letters on the -Z face, toward the
+    /// approaching craft), a yellow/black striped tail cone in travel direction
+    /// (+Z) and a flat arrow fin above the tail pointing the pass side
+    /// (right = +X for red "R", left = -X for yellow "L").
+    /// </summary>
+    private static string BuildRouteBuoy(string name, Color32 head, bool passRight)
+    {
+        Builder b = new Builder();
+        const float headY = 0.60f;   // head center above the waterline
+        const float headR = 0.55f;   // head radius
+
+        // Head: faceted sphere (stretched octahedron).
+        b.AddOcta(new Vector3(0f, headY, 0f), new Vector3(headR, headR, headR), head);
+
+        // Pass-side letter as black block letters on the front (-Z) face.
+        AddLetter(b, passRight ? 'R' : 'L', Black);
+
+        // Striped tail cone from the head toward +Z (travel direction).
+        float z0 = 0.30f, z1 = 1.50f;
+        const int segments = 4;
+        const int stripes = 4;
+        for (int s = 0; s < stripes; s++)
+        {
+            float t0 = s / (float)stripes;
+            float t1 = (s + 1) / (float)stripes;
+            Color32 col = (s % 2 == 0) ? Yellow : Black;
+            AddTailFrustum(b, headY,
+                Mathf.Lerp(z0, z1, t0), Mathf.Lerp(z0, z1, t1),
+                Mathf.Lerp(headR * 0.62f, 0.06f, t0),
+                Mathf.Lerp(headR * 0.62f, 0.06f, t1),
+                segments, col);
+        }
+
+        // Arrow fin above the tail: shaft + triangular head prism, pointing
+        // the pass side (cream for left/"L", red for right/"R").
+        Color32 arrow = passRight ? Red : Cream;
+        float dir = passRight ? 1f : -1f;
+        float finY = headY + headR + 0.28f;
+        float finZ = 0.90f;
+        b.AddBox(new Vector3(dir * 0.45f, finY, finZ),
+            new Vector3(0.55f, 0.07f, 0.20f), Quaternion.identity, arrow);
+        Vector2 tip  = new Vector2(dir * 1.05f, finZ);
+        Vector2 baseA = new Vector2(dir * 0.62f, finZ - 0.24f);
+        Vector2 baseB = new Vector2(dir * 0.62f, finZ + 0.24f);
+        b.AddTriPrism(tip, baseA, baseB, finY - 0.05f, finY + 0.05f, arrow);
+
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
+    /// <summary>Black block letter centered on the buoy head front (-Z) face.</summary>
+    private static void AddLetter(Builder b, char letter, Color col)
+    {
+        const float z = -0.50f;   // protrudes through the head facets
+        const float d = 0.12f;    // letter box depth
+        if (letter == 'L')
+        {
+            b.AddBox(new Vector3(-0.10f, 0.66f, z), new Vector3(0.09f, 0.36f, d),
+                Quaternion.identity, col);                       // stem
+            b.AddBox(new Vector3( 0.02f, 0.50f, z), new Vector3(0.28f, 0.09f, d),
+                Quaternion.identity, col);                       // foot
+        }
+        else // 'R'
+        {
+            b.AddBox(new Vector3(-0.12f, 0.64f, z), new Vector3(0.09f, 0.40f, d),
+                Quaternion.identity, col);                       // stem
+            b.AddBox(new Vector3(-0.01f, 0.80f, z), new Vector3(0.26f, 0.09f, d),
+                Quaternion.identity, col);                       // top bowl
+            b.AddBox(new Vector3(-0.01f, 0.64f, z), new Vector3(0.26f, 0.09f, d),
+                Quaternion.identity, col);                       // mid bowl
+            b.AddBox(new Vector3( 0.10f, 0.50f, z), new Vector3(0.09f, 0.26f, d),
+                Quaternion.Euler(0f, 0f, 30f), col);             // leg
+        }
+    }
+
+    /// <summary>One frustum segment of the tail cone along +Z at height y.</summary>
+    private static void AddTailFrustum(Builder b, float y, float z0, float z1,
+        float r0, float r1, int segments, Color col)
+    {
+        Vector3[] a = TailRing(y, z0, r0, segments);
+        Vector3[] c = TailRing(y, z1, r1, segments);
+        int tris = 0;
+        for (int k = 0; k < segments; k++)
+        {
+            int k2 = (k + 1) % segments;
+            b.AddQuad(a[k], a[k2], c[k2], c[k], col);
+            tris += 2;
+        }
+        Vector3 center = new Vector3(0f, y, (z0 + z1) * 0.5f);
+        b.OrientOutward(center, tris);
+    }
+
+    private static Vector3[] TailRing(float y, float z, float r, int segments)
+    {
+        Vector3[] ring = new Vector3[segments];
+        for (int k = 0; k < segments; k++)
+        {
+            float ang = Mathf.PI * 2f * k / segments;
+            ring[k] = new Vector3(Mathf.Cos(ang) * r, y + Mathf.Sin(ang) * r, z);
+        }
+        return ring;
+    }
+
+    /// <summary>Small plain pink sphere marking the Course Out perimeter
+    /// (manual: pink buoys surround the course perimeter).</summary>
+    private static string BuildPerimeterBuoy(string name)
+    {
+        Builder b = new Builder();
+        b.AddOcta(new Vector3(0f, 0.26f, 0f), new Vector3(0.28f, 0.28f, 0.28f), Pink);
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
+    /// <summary>Checkered Start/Finish gate: two checkered pillars, a checkered
+    /// banner and a cream direction arrow on top pointing along local +Z (the
+    /// race direction; CourseValidator aligns the gate with the first leg).</summary>
+    private static string BuildGate(string name)
+    {
+        Builder b = new Builder();
+        const float pillarX = 3.5f;
+        const float block = 0.5f;
+
+        // Pillars: alternating white/black blocks from the waterline up.
+        for (int s = -1; s <= 1; s += 2)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                b.AddBox(new Vector3(s * pillarX, block * 0.5f + block * i, 0f),
+                    new Vector3(block, block, block), Quaternion.identity,
+                    (i % 2 == 0) ? White : Black);
+            }
+        }
+
+        // Banner: checkered strip spanning the pillars.
+        const int bannerSegs = 12;
+        const float segW = 0.62f;
+        float x0 = -segW * bannerSegs * 0.5f;
+        for (int i = 0; i < bannerSegs; i++)
+        {
+            b.AddBox(new Vector3(x0 + segW * (i + 0.5f), 5.35f, 0f),
+                new Vector3(segW, 0.7f, 0.4f), Quaternion.identity,
+                (i % 2 == 0) ? White : Black);
+        }
+
+        // Direction arrow on top of the banner, pointing +Z (race direction).
+        b.AddBox(new Vector3(0f, 5.74f, -0.35f), new Vector3(0.22f, 0.08f, 0.8f),
+            Quaternion.identity, Cream);
+        b.AddTriPrism(new Vector2(0f, 0.55f), new Vector2(-0.32f, 0.05f),
+            new Vector2(0.32f, 0.05f), 5.70f, 5.78f, Cream);
+
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
+    /// <summary>Low-poly island: faceted rock mound with a sand top, built from
+    /// three jittered rings and an apex (deterministic jitter, no randomness).</summary>
+    private static string BuildIsland(string name)
+    {
+        Builder b = new Builder();
+        float[] mul = { 1.0f, 0.85f, 1.1f, 0.9f, 1.05f, 0.8f, 0.95f, 1.15f };
+        Vector3[] baseRing = IslandRing(5.5f, mul, -0.3f);
+        Vector3[] midRing  = IslandRing(3.4f, mul, 1.0f);
+        Vector3[] topRing  = IslandRing(1.4f, mul, 1.9f);
+        Vector3 apex = new Vector3(0.2f, 2.5f, -0.1f);
+
+        AddBand(b, baseRing, midRing, RockDark);
+        AddBand(b, midRing, topRing, RockGray);
+        // Sand cap: fan from the top ring to the apex.
+        int tris = 0;
+        for (int k = 0; k < topRing.Length; k++)
+        {
+            b.AddTri(topRing[k], topRing[(k + 1) % topRing.Length], apex, Sand);
+            tris++;
+        }
+        b.OrientOutward(new Vector3(0f, 2.2f, 0f), tris);
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
+    private static Vector3[] IslandRing(float radius, float[] mul, float y)
+    {
+        Vector3[] ring = new Vector3[mul.Length];
+        for (int k = 0; k < mul.Length; k++)
+        {
+            float ang = Mathf.PI * 2f * k / mul.Length;
+            ring[k] = new Vector3(Mathf.Cos(ang) * radius * mul[k], y,
+                                  Mathf.Sin(ang) * radius * mul[k]);
+        }
+        return ring;
+    }
+
+    /// <summary>Side quads between two equal-length rings, oriented outward.</summary>
+    private static void AddBand(Builder b, Vector3[] lower, Vector3[] upper, Color col)
+    {
+        Vector3 center = Vector3.zero;
+        int n = lower.Length;
+        for (int k = 0; k < n; k++)
+        {
+            int k2 = (k + 1) % n;
+            b.AddQuad(lower[k], lower[k2], upper[k2], upper[k], col);
+            center += lower[k] + lower[k2] + upper[k2] + upper[k];
+        }
+        center /= n * 4f;
+        b.OrientOutward(center, n * 2);
+    }
+
+    /// <summary>Kick ramp: wedge with the low edge at -Z and the launch lip at
+    /// +Z, yellow slope, dark sides and a black lip stripe.</summary>
+    private static string BuildRamp(string name)
+    {
+        Builder b = new Builder();
+        // Footprint x -1.5..1.5, z -2..2; slope rises from 0.15 m to 1.3 m.
+        Vector3 A = new Vector3(-1.5f, 0f, -2f), B = new Vector3(1.5f, 0f, -2f);
+        Vector3 C = new Vector3( 1.5f, 0f,  2f), D = new Vector3(-1.5f, 0f,  2f);
+        Vector3 E = new Vector3(-1.5f, 0.15f, -2f), F = new Vector3(1.5f, 0.15f, -2f);
+        Vector3 G = new Vector3( 1.5f, 1.3f,  2f), H = new Vector3(-1.5f, 1.3f,  2f);
+
+        b.AddQuad(E, F, G, H, Yellow);   // slope (launch surface)
+        b.AddQuad(A, B, F, E, Dark);     // low back edge
+        b.AddQuad(D, C, G, H, Dark);     // high front face
+        b.AddQuad(A, E, H, D, Dark);     // left side
+        b.AddQuad(B, C, G, F, Dark);     // right side
+        b.AddQuad(A, D, C, B, Dark);     // bottom
+        b.OrientOutward(new Vector3(0f, 0.6f, 0f), 12);
+
+        // Black lip stripe along the launch edge + support block underneath.
+        b.AddBox(new Vector3(0f, 1.32f, 1.9f), new Vector3(3.0f, 0.08f, 0.3f),
+            Quaternion.identity, Black);
+        b.AddBox(new Vector3(0f, 0.5f, 1.6f), new Vector3(2.2f, 1.0f, 0.5f),
+            Quaternion.identity, RockDark);
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
+    /// <summary>One obstacle mesh per ObstacleKind (Rock, Mine, IceBlock,
+    /// Crate); names in PropNames order.</summary>
+    private static string BuildObstacle(string name)
+    {
+        Builder b = new Builder();
+        switch (name)
+        {
+            case "Obstacle_Rock":
+                b.AddOcta(new Vector3(0f, 0.35f, 0f), new Vector3(0.9f, 0.7f, 1.1f), RockGray);
+                b.AddOcta(new Vector3(0.5f, 0.22f, 0.35f), new Vector3(0.42f, 0.36f, 0.46f), RockDark);
+                break;
+            case "Obstacle_Mine":
+                b.AddOcta(new Vector3(0f, 0.5f, 0f), new Vector3(0.45f, 0.45f, 0.45f), Dark);
+                foreach (Vector3 dir in new[]
+                {
+                    Vector3.right, Vector3.left, Vector3.up, Vector3.down,
+                    Vector3.forward, Vector3.back,
+                })
+                {
+                    Vector3 start = new Vector3(0f, 0.5f, 0f) + dir * 0.35f;
+                    Vector3 end   = new Vector3(0f, 0.5f, 0f) + dir * 0.72f;
+                    b.AddLimb(start, end, 0.10f, 0.10f, Black);
+                    b.AddBox(end, new Vector3(0.14f, 0.14f, 0.14f),
+                        Quaternion.identity, Red);   // red primer tip
+                }
+                break;
+            case "Obstacle_IceBlock":
+                b.AddBox(new Vector3(0f, 0.5f, 0f), new Vector3(1.6f, 1.0f, 1.6f),
+                    Quaternion.identity, IceBlue);
+                b.AddBox(new Vector3(0f, 1.05f, 0f), new Vector3(1.2f, 0.25f, 1.2f),
+                    Quaternion.identity, IceWhite);
+                break;
+            default: // Obstacle_Crate
+                b.AddBox(new Vector3(0f, 0.6f, 0f), new Vector3(1.4f, 1.2f, 1.4f),
+                    Quaternion.identity, Brown);
+                b.AddBox(new Vector3(0f, 0.6f, 0f), new Vector3(1.44f, 0.18f, 1.44f),
+                    Quaternion.identity, Dark);      // horizontal strap
+                b.AddBox(new Vector3(0f, 0.6f, 0f), new Vector3(0.18f, 1.24f, 1.44f),
+                    Quaternion.identity, Dark);      // vertical strap
+                break;
+        }
+        return WriteMesh(name, b.ToMesh(name));
+    }
+
     // ------------------------------------------------------------------ output
 
     private static string WriteMesh(string name, Mesh mesh)
@@ -385,6 +717,25 @@ public static class MeshGenerator
             AddTri(nx, py, nz, col); AddTri(nz, py, px, col);
             AddTri(py, px, pz, col); AddTri(pz, px, ny, col);
             AddTri(px, ny, nz, col); AddTri(nz, ny, pz, col);
+            OrientOutward(center, 8);
+        }
+
+        /// <summary>Triangular prism between heights y0..y1 over an XZ-plane
+        /// triangle; used for the buoy arrow fins and the gate arrow.</summary>
+        public void AddTriPrism(Vector2 a, Vector2 b, Vector2 c, float y0, float y1, Color col)
+        {
+            Vector3 A0 = new Vector3(a.x, y0, a.y);
+            Vector3 B0 = new Vector3(b.x, y0, b.y);
+            Vector3 C0 = new Vector3(c.x, y0, c.y);
+            Vector3 A1 = new Vector3(a.x, y1, a.y);
+            Vector3 B1 = new Vector3(b.x, y1, b.y);
+            Vector3 C1 = new Vector3(c.x, y1, c.y);
+            AddTri(A1, B1, C1, col);   // top
+            AddTri(A0, C0, B0, col);   // bottom
+            AddQuad(A0, B0, B1, A1, col);
+            AddQuad(B0, C0, C1, B1, col);
+            AddQuad(C0, A0, A1, C1, col);
+            Vector3 center = (A0 + B0 + C0 + A1 + B1 + C1) / 6f;
             OrientOutward(center, 8);
         }
 
