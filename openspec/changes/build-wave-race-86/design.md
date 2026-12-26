@@ -263,6 +263,30 @@ the local model), imported UI packs (rejected: style/licensing mismatch).
 **Platform boundary:** uGUI and the generated sprites work on desktop and later
 Android; touch adds an input source only, no UI rework.
 
+### 11. Course orientation variants
+
+**Decision:** one `CourseDefinition.asset` per course (no per-difficulty assets).
+`CourseVariant` enum = `Standard | Mirrored | Reversed | MirroredReversed`;
+`CourseDefinition.ApplyOrientation(CourseVariant)` returns a transformed runtime
+copy: mirror = negate X on waypoints, buoys, boundary polygon, land polygons,
+obstacles, ramp/ring zones and wave origin/wind; reverse = reverse waypoint and
+buoy order, flip gate direction, swap Red/Yellow buoy kinds (so "red = pass
+right" still holds), then mirror first when combined. `CourseLibrary.Get(id,
+variant)` caches the four variants. `OptionsMenu` exposes an orientation
+selector; `SaveService` keys records by `(courseId, variant)`; Expert/Reverse
+uses `Reversed` for all 8 courses. `CourseValidator.Run` validates all 4
+variants of all 8 lap courses (32 checks) plus the open Dolphin Park area.
+
+**Rationale:** the user wants reversed Expert courses and additionally mirrored,
+reversed and mirrored+reversed variants. Deriving them from one asset avoids 4×
+asset duplication and keeps the specs' constants single-sourced.
+
+**Alternatives:** separate assets per variant (rejected: drift), separate
+circuits per orientation (rejected: the user asked for both orientations as
+options, not new circuits).
+
+**Platform boundary:** pure data transformation in `Courses/`, no platform APIs.
+
 ## Risks / Trade-offs
 
 - [LowPolyWater shader is built-in-pipeline style and may render pink under URP] → verify with a

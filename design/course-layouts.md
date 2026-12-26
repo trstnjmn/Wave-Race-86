@@ -234,24 +234,70 @@ the reference hints are the Wave Race 64 course names used only for design.
 5. `harbor-blue` · 6. `neon-city` · 7. `frost-coast` (Glacier Coast)
 8. `palm-atoll`
 
-- `dolphin-park` is an **open practice & stunt park**, not a lap course; it stays outside the championship circuits.
+- `dolphin-park` is an **open practice & stunt park** ("Free training with stunts"),
+  not a lap course; it stays outside the championship circuits.
 - 2P VS and Time Trials reuse the same layouts (`game-modes/spec.md`).
-- "Expert / Reverse" is the user's label; whether Expert uses mirrored/reversed
-  layouts is still open (see below) — if yes, add a `Reversed` flag to
-  `CourseDefinition` for Expert.
-- Images for `frost-coast` (Glacier Coast: `glacier_coast.png`) and `neon-city`
-  (Twilight City: `Twilight City (Hard).png`, `twiight_city.png`) already exist;
-  the user is looking for additional images. `dolphin-park` still has no map.
+- **Expert / Reverse** means driving the courses **backwards**; Expert uses the
+  `Reversed` orientation for all 8 courses (see orientation variants below).
+- Image mapping confirmed by the user: `frost-coast` = `glacier_coast.png`,
+  `neon-city` = `Twilight City (Hard).png` / `twiight_city.png`,
+  `dolphin-park` = free training with stunts (no course map needed).
 
-## Open decisions (to settle together)
+## Original display names (proposal)
 
-1. **Resolved** — circuit order is fixed above by the user.
-2. Do Normal/Hard variants differ only by obstacles + AI speed, or also by buoy
-   sequence / racing line (some Hard maps visibly add buoys)?
-3. Confirm the gate-direction assumptions for `frost-coast` and `dolphin-park`.
-4. One `CourseDefinition` asset with variant fields, or separate assets per
-   difficulty?
-5. **Partly resolved** — Glacier Coast / Twilight City images exist; user is
-   searching more images. Only `dolphin-park` has no course map.
-6. Are the wave-origin/wind assumptions above plausible, or should waves come
-   from a different side for any course?
+The user wants **our own names, similar in style** to the reference names (no
+exact Wave Race 64 course names shipped). Slugs stay as code/asset IDs; the
+display name is what the player sees in Course Select / results.
+
+| Slug | Display name | Reference hint |
+|---|---|---|
+| `coral-bay` | **Coral Bay** | Sunny Beach |
+| `amber-bay` | **Amber Bay** | Sunset Bay |
+| `mirror-lake` | **Mirror Lake** | Drake Lake |
+| `fortress-reef` | **Fortress Reef** | Marine Fortress |
+| `harbor-blue` | **Blue Harbor** | Port Blue |
+| `neon-city` | **Neon City** | Twilight City |
+| `frost-coast` | **Frost Coast** | Glacier Coast |
+| `palm-atoll` | **Palm Atoll** | Southern Island |
+| `dolphin-park` | **Dolphin Park — Free Training** | open practice & stunt park |
+
+These are proposals; the user can swap any name. Encoding:
+`CourseDefinition.displayName` plus `CourseLibrary.DisplayName(id)`.
+
+## Course orientation variants (user decision)
+
+"Expert / Reverse" means driving the course **backwards**, and the user wants
+all four orientations available: **Standard · Mirrored (Spiegel) · Reversed
+(falschrum) · MirroredReversed (Spiegel + falschrum)**.
+
+Transformation rules for `CourseDefinition.ApplyOrientation()`:
+
+- **Mirrored:** negate X on waypoints, buoys, boundary polygon, land polygons,
+  obstacles, ramp/ring zones, wave origin and wind; buoy kinds and pass-side
+  rules stay unchanged.
+- **Reversed:** reverse waypoint and buoy order, flip the start-gate direction,
+  **swap Red/Yellow buoy kinds** so "red = pass right, yellow = pass left" still
+  holds when travelling the loop backwards; wave origin/wind stay as authored.
+- **MirroredReversed:** apply mirroring first, then reversing.
+- All 4 variants share one `CourseDefinition.asset`; `CourseLibrary.Get(id,
+  variant)` caches the transformed copies. `CourseValidator.Run` checks 4 × 8 =
+  32 lap-course variants plus the open Dolphin Park area.
+- **Expert / Reverse** uses `Reversed` for all 8 courses. `Options` exposes an
+  orientation selector for Time Trials and 2P VS. Records are keyed by
+  `(courseId, variant)`, so a Mirrored best time never overwrites a Standard one.
+
+See `specs/courses-and-water/spec.md` (Orientation requirements) and
+`design.md` decision 11.
+
+## Open decisions (remaining — input needed)
+
+1. **Normal/Hard deltas:** do the variants differ only by obstacles + AI speed,
+   or also by buoy sequence / racing line (some Hard maps visibly add buoys)?
+2. **`frost-coast` gate direction:** confirm the assumption "south-east heading
+   north" from the magazine's red route. (`dolphin-park` has no gate: open area.)
+3. **Wave origins / wind:** confirm the per-course origins in the table above,
+   or name the courses where waves should come from another side.
+4. **Display names:** confirm the 9 proposed names above or give replacements.
+
+Resolved: circuit order, "Expert / Reverse" meaning, orientation variants,
+one asset per course with flags, image mapping, `dolphin-park` as free training.

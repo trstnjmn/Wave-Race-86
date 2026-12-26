@@ -145,6 +145,16 @@ to circuit courses. It is a reference-catalog recommendation, not a spec
 requirement: `courses-and-water/spec.md` fixes the course count and identities,
 `hud-and-feedback/spec.md` fixes the BGM/SFX behavior.
 
+## Display names and orientation
+
+Original display names (Coral Bay, Amber Bay, Mirror Lake, Fortress Reef,
+Blue Harbor, Neon City, Frost Coast, Palm Atoll, Dolphin Park — Free Training)
+and the four course orientations (Standard / Mirrored / Reversed /
+MirroredReversed) are specified in `design/course-layouts.md` and
+`specs/courses-and-water/spec.md`. The user confirmed image mapping:
+`frost-coast` → `glacier_coast.png`, `neon-city` → `Twilight City (Hard).png`
+and `twiight_city.png`, `dolphin-park` → free training with stunts (no map).
+
 ## Legal note
 
 Nintendo / Kawasaki names, logos, characters, music and exact course artwork are

@@ -69,3 +69,12 @@ Course names stay original (see `design/reference-index.md` §6 crosswalk).
 For these, author a layout in the same visual grammar, state the assumption in
 `design/course-layouts.md`, and let `CourseValidator.Run` approve it. Never copy
 Japanese text, logos or exact traced artwork into the game.
+
+## Orientation variants
+
+The four orientations (Standard, Mirrored, Reversed, MirroredReversed) are
+derived from the authored `CourseDefinition` by `ApplyOrientation()` — see
+`design/course-layouts.md`. Reversed swaps Red/Yellow buoy kinds and reverses
+the buoy/waypoint order; Mirrored negates X on all geometry. Do not author
+separate map files per orientation; validate all 32 variants with
+`CourseValidator.Run`.

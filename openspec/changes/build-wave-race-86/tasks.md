@@ -33,10 +33,13 @@ Research is design reference only and never changes these specs.
 
 ## 4. Courses, wave conditions and AI
 
-- [ ] 4.1 Implement `Scripts/Courses/CourseDefinition.cs` (buoys, waypoints, boundary polygon, land polygons, start gate, obstacles, wave preset + wave zones, best lap), `CourseLibrary.cs` and `Editor/CourseAuthoring.cs` generating 8 championship lap-course assets + dolphin-park as an open practice/stunt area (not a lap course) per `design/course-map-guide.md`, `design/course-layouts.md` and the `design/reference-index.md` crosswalk; add `Editor/CourseValidator.cs`; verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all 9 courses valid.
+- [ ] 4.1 Implement `Scripts/Courses/CourseDefinition.cs` (buoys, waypoints, boundary polygon, land polygons, start gate, obstacles, wave preset + wave zones, best lap), `CourseLibrary.cs` and `Editor/CourseAuthoring.cs` generating 8 championship lap-course assets with original display names (see design/course-layouts.md) + dolphin-park as an open practice/stunt area (not a lap course) per `design/course-map-guide.md`, `design/course-layouts.md` and the `design/reference-index.md` crosswalk; add `Editor/CourseValidator.cs`; verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all 9 courses valid.
 - [ ] 4.2 Extend `CourseValidator.Run` with safety-radius, buoy-lane and closed-boundary checks; add self-test cases using generated course assets and verify `WaveRace86SelfTest.Run` passes.
 - [ ] 4.3 Implement `Scripts/Courses/WaveConditions.cs` (Calm 0.25/0.35, Normal 0.5/0.5, Wild 0.9/0.75 amplitude/frequency) and per-course environment settings (sky, fog, light, water tint, prop set); verify `CourseValidator.Run` and `WaveRace86SelfTest.Run` pass.
 - [ ] 4.4 Implement `Scripts/AI/AiRacer.cs` + `WaypointFollower.cs` (3 bots, correct buoy sides, Normal/Hard/Expert target speeds, collision stability, ≤2 m/s rubberband never above 26 m/s); add self-tests and verify `WaveRace86SelfTest.Run` passes.
+
+- [ ] 4.5 Implement `CourseVariant` (Standard, Mirrored, Reversed, MirroredReversed) and `CourseDefinition.ApplyOrientation()` with X-mirroring, waypoint/buoy order reversal, gate-direction flip and Red/Yellow buoy-kind swap; verify `unity run . --timeout 600 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes with added orientation self-tests.
+- [ ] 4.6 Extend `CourseValidator.Run` to validate all 4 variants of the 8 lap courses (32 checks) plus the open Dolphin Park area; add orientation cases to `design/course-layouts.md` and verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all variants valid.
 
 ## 5. Jetskis, riders and low-poly art from the reference images
 
@@ -56,6 +59,8 @@ Research is design reference only and never changes these specs.
 - [ ] 6.6 Implement `UI/MenuTheme.cs` (ScriptableObject palette from `design/menu-style.md`), `Editor/MenuSpriteFactory.cs` (procedural 9-slice gradient plates, slider bars, tile frames) and UI prefabs under `Assets/WaveRace86/UI/`; verify `unity run . --timeout 600 -- -nographics -executeMethod MenuSpriteFactory.Build -logFile /tmp/opencode/wr86-menu-sprites.log` generates the sprites and compiles cleanly.
 - [ ] 6.7 Implement the main menu, Watercraft Select and Circuit Ranking screens per `specs/menu-visual-design/spec.md` and `design/menu-style.md` (live 3D background, lime selection, A/B hints, NORMAL/CUSTOM tabs, 3 tuning sliders, rider preview, 4 ranking rows); verify `unity run . --timeout 600 -- -nographics -executeMethod SceneBuilder.BuildAll` succeeds and `WaveRace86SelfTest.Run` passes.
 - [ ] 6.8 Keep `design/menu-style.md` in sync with the implemented screens (palette, controller hints, screen layouts); verify the file is updated and `git status --short` shows it alongside generated `.meta` files.
+
+- [ ] 6.9 Add the course orientation selector (4 variants) to `UI/OptionsMenu.cs`, make Expert/Reverse use `Reversed`, and key `SaveService` records by `(courseId, variant)`; add self-tests for separate records and verify `WaveRace86SelfTest.Run` passes.
 
 ## 7. Linux build, AppImage and final verification
 

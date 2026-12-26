@@ -22,6 +22,18 @@ The game SHALL provide 8 original championship courses with distinct layouts and
 - **WHEN** the player opens Course Select in Championship
 - **THEN** exactly the courses unlocked for the current circuit are listed with their layout thumbnails
 
+### Requirement: Original course display names
+
+The 8 championship courses SHALL have original display names similar in style to, but not identical with, the reference names: Coral Bay, Amber Bay, Mirror Lake, Fortress Reef, Blue Harbor, Neon City, Frost Coast, Palm Atoll; plus Dolphin Park for the open training area.
+
+#### Scenario: Course select labels
+- **WHEN** the player opens Course Select
+- **THEN** entries show these display names and no Wave Race 64 course names
+
+#### Scenario: Free training label
+- **WHEN** the player enters dolphin-park
+- **THEN** it is labeled as a free training / stunt park, not a lap course
+
 ### Requirement: Open practice and stunt area
 
 `dolphin-park` SHALL be an open water area with scattered ramps, rings, checkpoints, islands and piers for free practice and Stunt Mode, and MUST NOT be a closed lap circuit with a buoy sequence.
@@ -41,6 +53,34 @@ Normal SHALL contain 6 courses, Hard 7 courses and Expert 8 courses, and higher 
 #### Scenario: Hard circuit unlock
 - **WHEN** the player clears the Normal circuit
 - **THEN** Hard becomes selectable with 7 courses and faster opponents
+
+### Requirement: Course orientation variants
+
+The game SHALL provide 4 orientation variants for every championship course: Standard, Mirrored, Reversed and MirroredReversed. Mirroring MUST flip the X coordinates of waypoints, buoys, boundary, land, obstacles and wave origin/wind; reversing MUST reverse waypoint and buoy order, flip the start-gate direction and swap red/yellow buoy kinds so the pass-side rule still holds.
+
+#### Scenario: Mirrored layout
+- **WHEN** the player selects Mirrored for a course
+- **THEN** the layout is the X-mirrored original with unchanged buoy pass rules
+
+#### Scenario: Reversed layout
+- **WHEN** the player selects Reversed for a course
+- **THEN** race direction is opposite, buoy order is reversed and red/yellow buoy kinds are swapped
+
+#### Scenario: Combined orientation
+- **WHEN** the player selects MirroredReversed
+- **THEN** both mirroring and reversing are applied consistently
+
+### Requirement: Orientation availability and records
+
+Expert / Reverse SHALL run its 8 courses in the Reversed orientation; Options SHALL let the player choose one of the 4 orientations for Time Trials and 2P VS; records MUST be keyed by course AND orientation.
+
+#### Scenario: Expert circuit
+- **WHEN** the player starts the Expert circuit
+- **THEN** all 8 courses run in the Reversed orientation
+
+#### Scenario: Separate records
+- **WHEN** a best time is set on Mirrored Coral Bay
+- **THEN** the Standard Coral Bay record is unchanged
 
 ### Requirement: Wave conditions
 
