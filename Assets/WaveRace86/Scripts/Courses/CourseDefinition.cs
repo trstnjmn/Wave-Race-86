@@ -19,8 +19,12 @@
 //   Yellow = pass left; ExpectedSide below mirrors RaceState.IsCorrectSide.
 //
 // Orientation variants (CourseVariant/ApplyOrientation) are implemented by
-// task 4.5 on top of this base dataset (design.md Decision 11); the Normal/Hard
-// DifficultyVariant (task 4.6) is NOT part of the data model yet.
+// task 4.5 on top of this base dataset (design.md Decision 11). Difficulty
+// variants (DifficultyVariant/ApplyDifficulty, task 4.6) live on the same
+// asset as Hard* fields: the Hard variant carries its own waypoints, buoy
+// sequence, obstacles and AI speed modifier (specs/courses-and-water/spec.md
+// "Difficulty layout variants": more obstacles, different buoy order/line and
+// a faster AI, both variants validatable by CourseValidator).
 
 using System;
 using System.Collections.Generic;
@@ -65,6 +69,22 @@ namespace WaveRace86
         Mirrored,
         Reversed,
         MirroredReversed,
+    }
+
+    /// <summary>
+    /// Course difficulty variant (specs/courses-and-water/spec.md "Difficulty
+    /// layout variants", task 4.6): every championship course carries a Normal
+    /// and a Hard variant differing in all three ways — more obstacles, a
+    /// different buoy passing order/racing line and a higher AI target speed.
+    /// The Hard data lives on the same asset (Hard* fields, design.md Decision
+    /// 11: one asset per course) and is applied via
+    /// <see cref="CourseDefinition.ApplyDifficulty"/>. Expert runs the Hard
+    /// layouts with stronger AI/obstacles (course-layouts.md).
+    /// </summary>
+    public enum DifficultyVariant
+    {
+        Normal,
+        Hard,
     }
 
     /// <summary>One route buoy in passing order (Red = pass right, Yellow = pass left).</summary>
@@ -227,6 +247,38 @@ namespace WaveRace86
         [Tooltip("Sky / fog / light / water-tint / prop-set identity of this course.")]
         public CourseEnvironment Environment;
 
+        [Header("Hard difficulty variant (task 4.6) — empty for open areas")]
+
+        [Tooltip("Hard-variant center-line waypoints: a slightly stricter line derived " +
+                  "from the Normal waypoints (same gate at index 0). Empty = no Hard " +
+                  "variant (open practice areas).")]
+        public List<Vector2> HardWaypoints = new List<Vector2>();
+
+        [Tooltip("Hard-variant buoy sequence, sampled along HardWaypoints (starts Red, " +
+                  "alternates, even count — CourseValidator rules).")]
+        public List<CourseBuoy> HardBuoys = new List<CourseBuoy>();
+
+        [Tooltip("Hard-variant obstacle set: the Normal obstacles plus the course's extra " +
+                  "Hard cluster (course-layouts.md per-course obstacle notes).")]
+        public List<CourseObstacle> HardObstacles = new List<CourseObstacle>();
+
+        [Tooltip("AI target-speed multiplier of the Normal variant (1 = AiRacer base speed).")]
+        public float NormalAiSpeedModifier = 1f;
+
+        [Tooltip("AI target-speed multiplier of the Hard variant; MUST be higher than " +
+                  "NormalAiSpeedModifier (spec: 'a higher AI target speed').")]
+        public float HardAiSpeedModifier = 1f;
+
+        [Tooltip("Effective AI speed multiplier of this instance (Normal by default; " +
+                  "ApplyDifficulty(Hard) switches it to HardAiSpeedModifier).")]
+        public float AiSpeedModifier = 1f;
+
+        /// <summary>
+        /// True when this course carries a Hard difficulty variant (lap courses
+        /// with Hard waypoints authored); false for open practice areas.
+        /// </summary>
+        public bool HasDifficultyVariant => IsLapCourse && HardWaypoints.Count > 0;
+
         /// <summary>Total center-line length in metres (0 for open areas).</summary>
         public float CenterLineLength()
         {
@@ -280,6 +332,49 @@ namespace WaveRace86
             return copy;
         }
 
+        /// <summary>
+        /// Runtime copy for this difficulty variant (task 4.6). Hard replaces the
+        /// center line, buoy sequence and obstacle set with the authored Hard*
+        /// data (a stricter derived line, its own buoy sequence, extra obstacles),
+        /// keeps the start gate anchored at Waypoints[0] and re-points the gate
+        /// along the new first leg, and switches <see cref="AiSpeedModifier"/> to
+        /// <see cref="HardAiSpeedModifier"/> (higher than Normal per the
+        /// "Difficulty layout variants" spec). Records are keyed per course, so
+        /// the Hard copy resets BestLapSeconds like the non-Standard orientations.
+        /// Courses without Hard data (open practice areas) fall back to the
+        /// Normal geometry. The source asset is never modified.
+        /// </summary>
+        public CourseDefinition ApplyDifficulty(DifficultyVariant difficulty)
+        {
+            CourseDefinition copy = DeepCopy();
+            if (difficulty == DifficultyVariant.Hard && HasDifficultyVariant)
+            {
+                copy.Waypoints = new List<Vector2>(HardWaypoints);
+                copy.Buoys = new List<CourseBuoy>(HardBuoys);
+                copy.Obstacles = new List<CourseObstacle>(HardObstacles);
+                copy.AiSpeedModifier = HardAiSpeedModifier;
+
+                // The gate stays the physical Start/Finish structure: Waypoints[0]
+                // is unchanged, so keep the gate exactly on it and re-point the
+                // arrow along the new first leg (validator: within 20° of it).
+                copy.StartGatePosition = copy.Waypoints[0];
+                if (copy.Waypoints.Count >= 2)
+                {
+                    Vector2 firstLeg = copy.Waypoints[1] - copy.Waypoints[0];
+                    if (firstLeg.sqrMagnitude > 1e-6f)
+                    {
+                        copy.StartGateDirection = firstLeg.normalized;
+                    }
+                }
+                copy.BestLapSeconds = 0f;
+            }
+            else
+            {
+                copy.AiSpeedModifier = NormalAiSpeedModifier;
+            }
+            return copy;
+        }
+
         // Field-by-field copy so variants never share mutable lists with the
         // loaded asset. WavePreset stays a shared reference (immutable asset).
         private CourseDefinition DeepCopy()
@@ -311,6 +406,12 @@ namespace WaveRace86
             copy.StartGateDirection = StartGateDirection;
             copy.BestLapSeconds = BestLapSeconds;
             copy.Environment = Environment;
+            copy.HardWaypoints = new List<Vector2>(HardWaypoints);
+            copy.HardBuoys = new List<CourseBuoy>(HardBuoys);
+            copy.HardObstacles = new List<CourseObstacle>(HardObstacles);
+            copy.NormalAiSpeedModifier = NormalAiSpeedModifier;
+            copy.HardAiSpeedModifier = HardAiSpeedModifier;
+            copy.AiSpeedModifier = AiSpeedModifier;
             return copy;
         }
 

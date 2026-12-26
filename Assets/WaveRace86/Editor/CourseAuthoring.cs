@@ -13,8 +13,10 @@
 // CourseValidator.Run regenerates the assets automatically when any are missing.
 //
 // Idempotent: re-running overwrites the nine assets with the coordinates below.
-// Task 4.6 adds the Hard DifficultyVariant on top of these base (Normal) assets;
-// task 4.5 adds the orientation variants — neither is part of 4.1.
+// Task 4.6 authors the Hard difficulty variant on top of these base (Normal)
+// assets (Hard* fields + CourseDefinition.ApplyDifficulty); task 4.5 adds the
+// orientation variants. GenerateAll also re-validates every Normal and Hard
+// variant with CourseValidator so broken Hard data fails loudly at authoring.
 
 using System;
 using System.Collections.Generic;
@@ -43,6 +45,8 @@ public static class CourseAuthoring
     private const float BoundaryMargin = 6f;     // buoys this far inside the perimeter
     private const float LandMargin = 3f;         // buoys this far outside land edges
     private const float ObstacleClearance = 8f;  // sampler keeps this far from obstacles
+    private const float BuoyLaneExtent = 20f;    // matches CourseValidator.BuoyLaneExtent
+    private const float BuoyLaneClearance = 5f;  // matches CourseValidator.BuoyLaneHalfWidth
 
     /// <summary>All nine course ids (championship order, dolphin-park last).</summary>
     public static readonly string[] CourseIds =
@@ -58,6 +62,27 @@ public static class CourseAuthoring
         "dolphin-park",
     };
 
+    // Hard difficulty variant (task 4.6, specs/courses-and-water/spec.md
+    // "Difficulty layout variants"): the Hard line is the Normal line with
+    // every non-gate waypoint shifted HardLineOffset metres perpendicular to
+    // its outgoing leg, alternating side (a stricter derived line in the same
+    // visual grammar, course-layouts.md Decision 1). Hard obstacles = Normal
+    // set + the course's extra cluster; Hard buoys are re-sampled on the Hard
+    // line around the Hard obstacle set. Hard AI speed is HardAiSpeedModifier
+    // (> Normal): the manual's difficulty section raises opponent speed AND
+    // obstacle count together (research-log 4.6).
+    private const float HardLineOffset = 7f;        // perpendicular waypoint shift, metres
+    private const float HardAiSpeedModifier = 1.1f; // vs NormalAiSpeedModifier 1.0
+    private const float HardClusterWaypointMin = 14f;  // cluster spot vs Hard waypoints
+    private const float HardClusterLaneMin = 16f;      // cluster spot vs extended lane axes
+    private const float HardClusterObstacleMin = 8f;   // cluster spot vs other obstacles
+    private const float HardClusterBoundaryMin = 7f;   // cluster spot vs perimeter
+    private const float HardClusterLandMin = 5f;       // cluster spot vs land edges
+    private const float HardClusterRadius = 2.5f;      // cluster obstacle radius
+    private const float HardClusterLaneExtent = 20f;  // matches CourseValidator.BuoyLaneExtent
+    private const int HardClusterCount = 3;           // extra obstacles per course
+    private const int HardExtraCandidates = 14;      // extra sampler candidates on the Hard line
+
     /// <summary>Generate (or regenerate) all nine course assets.</summary>
     public static void GenerateAll()
     {
@@ -69,12 +94,27 @@ public static class CourseAuthoring
         foreach (string id in CourseIds)
         {
             CourseDefinition course = BuildCourse(id);
+            ApplyHardVariant(course);
             SaveCourse(course);
             Debug.Log(string.Format(
                 "CourseAuthoring: {0} ({1}) — {2} buoys, {3} waypoints, {4:F0} m center line, {5} obstacles, {6} wave zones",
                 course.DisplayName, course.CourseId, course.Buoys.Count,
                 course.Waypoints.Count, course.CenterLineLength(),
                 course.Obstacles.Count, course.WaveZones.Count));
+            if (course.HasDifficultyVariant)
+            {
+                Debug.Log(string.Format(
+                    "CourseAuthoring: {0} Hard variant — {1} waypoints, {2} buoys, {3} obstacles, AI speed {4:F1}× (Normal {5:F1}×)",
+                    course.DisplayName, course.HardWaypoints.Count, course.HardBuoys.Count,
+                    course.HardObstacles.Count, course.HardAiSpeedModifier, course.NormalAiSpeedModifier));
+
+                // Authoring-time gate: the Hard copy must pass the same rules
+                // the asset gate uses (spec: both variants validatable by
+                // CourseValidator). Throws with the rule message on violation.
+                CourseValidator.ValidateForSelfTest(
+                    course.ApplyDifficulty(DifficultyVariant.Hard),
+                    new HashSet<string>(StringComparer.Ordinal));
+            }
         }
 
         AssetDatabase.SaveAssets();
@@ -240,6 +280,53 @@ public static class CourseAuthoring
     }
 
     /// <summary>
+    /// Mirror of CourseValidator.GetBuoyLane + CheckBuoyLane: the passage lane
+    /// of a buoy at <paramref name="pos"/> runs along its nearest center-line
+    /// leg of <paramref name="wp"/>, extended ±BuoyLaneExtent around the
+    /// projection; every obstacle disc must keep BuoyLaneClearance from that
+    /// axis. Same arithmetic as the validator (clamped projection, first-leg
+    /// tie-break, identical DistPointSeg), so a candidate accepted here can
+    /// never fail the validator's lane rule.
+    /// </summary>
+    private static bool LaneClear(Vector2 pos, List<Vector2> wp, List<CourseObstacle> obstacles)
+    {
+        int n = wp.Count;
+        float bestSqr = float.MaxValue;
+        Vector2 bestClosest = wp[0];
+        Vector2 bestA = wp[0];
+        Vector2 bestB = wp[1];
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = wp[i];
+            Vector2 b = wp[(i + 1) % n];
+            Vector2 ab = b - a;
+            float t = Vector2.Dot(pos - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f);
+            t = Mathf.Clamp01(t);
+            Vector2 closest = a + ab * t;
+            float sqr = (pos - closest).sqrMagnitude;
+            if (sqr < bestSqr)
+            {
+                bestSqr = sqr;
+                bestClosest = closest;
+                bestA = a;
+                bestB = b;
+            }
+        }
+        Vector2 dir = (bestB - bestA).normalized;
+        Vector2 laneStart = bestClosest - dir * BuoyLaneExtent;
+        Vector2 laneEnd = bestClosest + dir * BuoyLaneExtent;
+        foreach (CourseObstacle obstacle in obstacles)
+        {
+            if (DistPointSeg(obstacle.Position, laneStart, laneEnd) <
+                obstacle.Radius + BuoyLaneClearance)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Samples the buoy sequence along the center line in race order (WR64 slalom):
     /// evenly spaced candidates, alternating Red (left of travel, passed on the
     /// right) / Yellow (right of travel, passed on the left) with a ±12 m lateral
@@ -250,7 +337,22 @@ public static class CourseAuthoring
     /// </summary>
     private static List<CourseBuoy> SampleBuoys(CourseDefinition course, int targetCount)
     {
-        List<Vector2> wp = course.Waypoints;
+        return SampleBuoys(course.Waypoints, course.Obstacles, course.BoundaryPolygon,
+            course.LandPolygons, targetCount, 0);
+    }
+
+    /// <summary>
+    /// Buoy sampler over explicit waypoint/obstacle lists so the Hard
+    /// difficulty variant (task 4.6) can re-sample its own line around its own
+    /// obstacle set while sharing boundary and land polygons.
+    /// <paramref name="extraCandidates"/> widens the candidate budget (used for
+    /// the Hard line, where the shifted waypoints and the extra cluster filter
+    /// many candidates out); every candidate that passes the filters is kept,
+    /// so the placed count may exceed <paramref name="targetCount"/>.
+    /// </summary>
+    private static List<CourseBuoy> SampleBuoys(List<Vector2> wp, List<CourseObstacle> obstacles,
+        List<Vector2> boundary, List<List<Vector2>> land, int targetCount, int extraCandidates)
+    {
         int n = wp.Count;
         var result = new List<CourseBuoy>();
 
@@ -259,8 +361,9 @@ public static class CourseAuthoring
         // (k+1)/(per+1), so no candidate lands on a waypoint corner (where the
         // 22 m waypoint filter would kill it). Keeps the placed count close to
         // targetCount even when individual candidates are filtered out.
-        int basePer = targetCount / n;
-        int extra = targetCount % n;
+        int totalCandidates = targetCount + extraCandidates;
+        int basePer = totalCandidates / n;
+        int extra = totalCandidates % n;
         for (int seg = 0; seg < n; seg++)
         {
             int per = basePer + (seg < extra ? 1 : 0);
@@ -282,15 +385,15 @@ public static class CourseAuthoring
                 {
                     continue;
                 }
-                if (!PointInPolygon(pos, course.BoundaryPolygon) ||
-                    DistToPolygon(pos, course.BoundaryPolygon) < BoundaryMargin)
+                if (!PointInPolygon(pos, boundary) ||
+                    DistToPolygon(pos, boundary) < BoundaryMargin)
                 {
                     continue;
                 }
                 bool nearLand = false;
-                foreach (List<Vector2> land in course.LandPolygons)
+                foreach (List<Vector2> landPoly in land)
                 {
-                    if (PointInPolygon(pos, land) || DistToPolygon(pos, land) < LandMargin)
+                    if (PointInPolygon(pos, landPoly) || DistToPolygon(pos, landPoly) < LandMargin)
                     {
                         nearLand = true;
                         break;
@@ -300,7 +403,24 @@ public static class CourseAuthoring
                 {
                     continue;
                 }
-                if (MinDistToObstacles(pos, course.Obstacles) < ObstacleClearance)
+                if (MinDistToObstacles(pos, obstacles) < ObstacleClearance)
+                {
+                    continue;
+                }
+                // Mirror CourseValidator.CheckBuoyLane so the sampler never
+                // places a buoy whose passage lane an obstacle overlaps (the
+                // Hard line shift can do this even when the Normal layout was
+                // clean — frost-coast).
+                if (!LaneClear(pos, wp, obstacles))
+                {
+                    continue;
+                }
+                // Mirror CourseValidator.CheckBuoyLane: the obstacle disc must
+                // keep BuoyLaneClearance from the buoy's passage lane (its
+                // nearest center-line leg extended ±BuoyLaneExtent). The Hard
+                // line shift can move a lane onto a Normal obstacle even when
+                // the Normal layout was clean (frost-coast).
+                if (!LaneClear(pos, wp, obstacles))
                 {
                     continue;
                 }
@@ -331,6 +451,158 @@ public static class CourseAuthoring
             result.RemoveAt(result.Count - 1);
         }
         return result;
+    }
+
+    // ---------- Hard difficulty variant (task 4.6) ----------
+
+    /// <summary>
+    /// Authors the Hard difficulty variant onto a lap course (task 4.6,
+    /// specs/courses-and-water/spec.md "Difficulty layout variants"):
+    /// HardWaypoints — the Normal line with every non-gate waypoint shifted
+    /// HardLineOffset metres perpendicular to its outgoing leg, alternating
+    /// side (gate waypoint 0 stays put, so both lines share the physical
+    /// Start/Finish gate); HardObstacles — the Normal set plus one extra
+    /// cluster; HardBuoys — re-sampled on the Hard line around the Hard
+    /// obstacle set (different passing line/sequence). Open areas carry no
+    /// Hard variant. AI speed: Normal 1.0×, Hard HardAiSpeedModifier.
+    /// </summary>
+    private static void ApplyHardVariant(CourseDefinition course)
+    {
+        if (!course.IsLapCourse)
+        {
+            return; // open practice area (dolphin-park): no Hard variant
+        }
+
+        // 1. Hard line: shift every non-gate waypoint perpendicular to its
+        //    ORIGINAL outgoing leg, alternating side; directions are computed
+        //    from the Normal line so the result is independent of shift order.
+        List<Vector2> hardWp = new List<Vector2>(course.Waypoints);
+        int n = course.Waypoints.Count;
+        for (int i = 1; i < n; i++)
+        {
+            Vector2 a = course.Waypoints[i];
+            Vector2 b = course.Waypoints[(i + 1) % n];
+            Vector2 dir = (b - a).normalized;
+            Vector2 left = new Vector2(-dir.y, dir.x);
+            float side = i % 2 == 0 ? 1f : -1f;
+            hardWp[i] = a + left * (HardLineOffset * side);
+        }
+        course.HardWaypoints = hardWp;
+
+        // 2. Hard obstacles: the Normal set + one extra cluster. The cluster
+        //    uses the course's obstacle kind so its props match the course.
+        course.HardObstacles = new List<CourseObstacle>(course.Obstacles);
+        ObstacleKind kind = course.Obstacles.Count > 0 ? course.Obstacles[0].Kind : ObstacleKind.Rock;
+        course.HardObstacles.AddRange(FindHardCluster(course, hardWp, course.Obstacles, kind));
+
+        // 3. Hard buoys: same sampler, Hard line + Hard obstacle set. The
+        //    shifted line and the extra cluster filter many candidates out, so
+        //    Hard samples with a wider candidate budget (HardExtraCandidates).
+        course.HardBuoys = SampleBuoys(hardWp, course.HardObstacles,
+            course.BoundaryPolygon, course.LandPolygons, course.Buoys.Count,
+            HardExtraCandidates);
+
+        course.NormalAiSpeedModifier = 1f;
+        course.HardAiSpeedModifier = HardAiSpeedModifier;
+        course.AiSpeedModifier = 1f;
+    }
+
+    /// <summary>
+    /// Finds <see cref="HardClusterCount"/> cluster spots along the Hard line:
+    /// candidates are lateral offsets of points along each Hard leg. A spot is
+    /// accepted only when it keeps clear of the Hard waypoints, the extended
+    /// buoy lane axes, every existing obstacle, the boundary and the land —
+    /// i.e. it satisfies every CourseValidator obstacle rule plus the sampler's
+    /// clearance needs. Throws when no spot fits, so broken Hard data fails at
+    /// authoring time instead of shipping a validator violation.
+    /// </summary>
+    private static List<CourseObstacle> FindHardCluster(CourseDefinition course,
+        List<Vector2> hardWp, List<CourseObstacle> existing, ObstacleKind kind)
+    {
+        var cluster = new List<CourseObstacle>();
+        int n = hardWp.Count;
+        float[] fractions = { 0.3f, 0.5f, 0.7f };
+        float[] distances = { 18f, 24f, 30f };
+
+        // Note: C# has no labeled break — the loops stop through their
+        // cluster-count conditions instead.
+        for (int i = 0; i < n && cluster.Count < HardClusterCount; i++)
+        {
+            Vector2 a = hardWp[i];
+            Vector2 b = hardWp[(i + 1) % n];
+            Vector2 dir = (b - a).normalized;
+            Vector2 left = new Vector2(-dir.y, dir.x);
+            // The validator's lane axes extend BuoyLaneExtent past each leg end.
+            Vector2 axisA = a - dir * HardClusterLaneExtent;
+            Vector2 axisB = b + dir * HardClusterLaneExtent;
+
+            for (int f = 0; f < fractions.Length && cluster.Count < HardClusterCount; f++)
+            {
+                for (int s = 0; s < 2 && cluster.Count < HardClusterCount; s++)
+                {
+                    for (int d = 0; d < distances.Length && cluster.Count < HardClusterCount; d++)
+                    {
+                        Vector2 spot = Vector2.Lerp(a, b, fractions[f]) +
+                                      left * (distances[d] * (s == 0 ? 1f : -1f));
+                        if (!HardClusterSpotFits(course, hardWp, existing, cluster, spot, axisA, axisB))
+                        {
+                            continue;
+                        }
+                        cluster.Add(new CourseObstacle
+                        {
+                            Kind = kind,
+                            Position = spot,
+                            Radius = HardClusterRadius,
+                        });
+                    }
+                }
+            }
+        }
+
+        if (cluster.Count < HardClusterCount)
+        {
+            throw new InvalidOperationException(
+                $"Course '{course.CourseId}': only {cluster.Count}/{HardClusterCount} Hard cluster " +
+                "spots fit — adjust the Hard line or cluster constraints.");
+        }
+        return cluster;
+    }
+
+    private static bool HardClusterSpotFits(CourseDefinition course, List<Vector2> hardWp,
+        List<CourseObstacle> existing, List<CourseObstacle> cluster,
+        Vector2 spot, Vector2 axisA, Vector2 axisB)
+    {
+        if (Mathf.Abs(spot.x) > 300f || Mathf.Abs(spot.y) > 300f)
+        {
+            return false;
+        }
+        if (MinDistToPoints(spot, hardWp) < HardClusterWaypointMin)
+        {
+            return false;
+        }
+        if (DistPointSeg(spot, axisA, axisB) < HardClusterLaneMin)
+        {
+            return false;
+        }
+        var all = new List<CourseObstacle>(existing);
+        all.AddRange(cluster);
+        if (MinDistToObstacles(spot, all) < HardClusterObstacleMin)
+        {
+            return false;
+        }
+        if (!PointInPolygon(spot, course.BoundaryPolygon) ||
+            DistToPolygon(spot, course.BoundaryPolygon) < HardClusterBoundaryMin)
+        {
+            return false;
+        }
+        foreach (List<Vector2> land in course.LandPolygons)
+        {
+            if (PointInPolygon(spot, land) || DistToPolygon(spot, land) < HardClusterLandMin)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ---------- 1. coral-bay (reference hint: Sunny Beach) ----------

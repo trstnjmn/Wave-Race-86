@@ -9,7 +9,8 @@
 // design.md Decision 11 adds CourseLibrary.Get(id, variant) (task 4.5): the
 // base Get(id)/All/DisplayName surface stays the entry point for course-select,
 // race and validator code; orientation variants are transformed runtime copies
-// cached per (id, variant).
+// cached per (id, variant). Task 4.6 adds Get(id, DifficultyVariant) with the
+// Hard-variant copies cached per (id, difficulty).
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -65,6 +66,7 @@ namespace WaveRace86
 
         private static Dictionary<string, CourseDefinition> s_cached;
         private static Dictionary<string, Dictionary<CourseVariant, CourseDefinition>> s_variantCache;
+        private static Dictionary<string, Dictionary<DifficultyVariant, CourseDefinition>> s_difficultyCache;
 
         /// <summary>
         /// All generated course assets (lap courses + dolphin-park), sorted by id
@@ -129,6 +131,42 @@ namespace WaveRace86
             return course;
         }
 
+        /// <summary>
+        /// Course by slug id in the given difficulty variant (task 4.6,
+        /// specs/courses-and-water/spec.md "Difficulty layout variants").
+        /// <see cref="DifficultyVariant.Normal"/> returns the shared asset;
+        /// Hard returns the runtime copy from
+        /// <see cref="CourseDefinition.ApplyDifficulty"/> (own waypoints, buoy
+        /// sequence, obstacles and AI speed modifier), cached per
+        /// (id, difficulty). Courses without Hard data (open practice areas)
+        /// fall back to the Normal geometry. Unknown/missing id → null.
+        /// </summary>
+        public static CourseDefinition Get(string courseId, DifficultyVariant difficulty)
+        {
+            CourseDefinition baseCourse = Get(courseId);
+            if (baseCourse == null || difficulty == DifficultyVariant.Normal)
+            {
+                return baseCourse;
+            }
+
+            if (s_difficultyCache == null)
+            {
+                s_difficultyCache = new Dictionary<string, Dictionary<DifficultyVariant, CourseDefinition>>(
+                    System.StringComparer.Ordinal);
+            }
+            if (!s_difficultyCache.TryGetValue(courseId, out Dictionary<DifficultyVariant, CourseDefinition> perCourse))
+            {
+                perCourse = new Dictionary<DifficultyVariant, CourseDefinition>();
+                s_difficultyCache[courseId] = perCourse;
+            }
+            if (!perCourse.TryGetValue(difficulty, out CourseDefinition course))
+            {
+                course = baseCourse.ApplyDifficulty(difficulty);
+                perCourse[difficulty] = course;
+            }
+            return course;
+        }
+
         /// <summary>Display name for a slug id, or the id itself when unknown.</summary>
         public static string DisplayName(string courseId)
         {
@@ -145,12 +183,14 @@ namespace WaveRace86
             return course != null && course.IsLapCourse;
         }
 
-        /// <summary>Drop the cache (base assets and orientation variants) so the
-        /// next access reloads/regenerates from Resources.</summary>
+        /// <summary>Drop the cache (base assets, orientation variants and
+        /// difficulty variants) so the next access reloads/regenerates from
+        /// Resources.</summary>
         public static void ClearCache()
         {
             s_cached = null;
             s_variantCache = null;
+            s_difficultyCache = null;
         }
 
         private static void EnsureLoaded()

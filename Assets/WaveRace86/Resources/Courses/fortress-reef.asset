@@ -104,3 +104,75 @@ MonoBehaviour:
     LightColor: {r: 1, g: 0.9490196, b: 0.8, a: 1}
     WaterTint: {r: 0.11764706, g: 0.43529412, b: 0.5568628, a: 1}
     PropSet: 5
+  HardWaypoints:
+  - {x: 0, y: 130}
+  - {x: 104.53392, y: 110.62714}
+  - {x: 176.70479, y: 37.988564}
+  - {x: 137.10338, y: -53.627434}
+  - {x: 29.131758, y: -116.945946}
+  - {x: -90.498726, y: -88.01779}
+  - {x: -166.791, y: -101.69775}
+  - {x: -186.49275, y: 13.942016}
+  HardBuoys:
+  - Kind: 0
+    Position: {x: 28.32016, y: 136.95587}
+  - Kind: 1
+    Position: {x: 50.08028, y: 108.51448}
+  - Kind: 0
+    Position: {x: 80.58711, y: 127.26944}
+  - Kind: 1
+    Position: {x: 114.063995, y: 84.00966}
+  - Kind: 0
+    Position: {x: 149.132, y: 82.76568}
+  - Kind: 1
+    Position: {x: 150.14943, y: 47.690376}
+  - Kind: 0
+    Position: {x: 177.81944, y: 10.323283}
+  - Kind: 1
+    Position: {x: 135.98872, y: -25.962154}
+  - Kind: 0
+    Position: {x: 116.18088, y: -79.808395}
+  - Kind: 1
+    Position: {x: 77.047165, y: -74.93535}
+  - Kind: 0
+    Position: {x: 62.19507, y: -111.46765}
+  - Kind: 1
+    Position: {x: 2.044598, y: -98.05007}
+  - Kind: 0
+    Position: {x: -33.503944, y: -114.145706}
+  - Kind: 1
+    Position: {x: -57.770645, y: -83.586}
+  - Kind: 0
+    Position: {x: -107.45385, y: -103.2494}
+  - Kind: 1
+    Position: {x: -130.7628, y: -83.04616}
+  - Kind: 0
+    Position: {x: -145.59999, y: -110.08937}
+  - Kind: 1
+    Position: {x: -161.5287, y: -61.13574}
+  - Kind: 0
+    Position: {x: -191.75505, y: -26.61999}
+  - Kind: 1
+    Position: {x: -117.98817, y: 42.439774}
+  HardObstacles:
+  - Kind: 0
+    Position: {x: 0, y: -140}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -60, y: -140}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 150, y: -95}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 34.640198, y: 141.88676}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 28.08016, y: 106.48951}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 25.893482, y: 94.69042}
+    Radius: 2.5
+  NormalAiSpeedModifier: 1
+  HardAiSpeedModifier: 1.1
+  AiSpeedModifier: 1

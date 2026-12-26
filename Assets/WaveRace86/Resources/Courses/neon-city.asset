@@ -112,3 +112,79 @@ MonoBehaviour:
     LightColor: {r: 1, g: 0.7882353, b: 0.9098039, a: 1}
     WaterTint: {r: 0.22745098, g: 0.18039216, b: 0.43137255, a: 1}
     PropSet: 4
+  HardWaypoints:
+  - {x: 175, y: 40}
+  - {x: 42.04553, y: 61.69446}
+  - {x: -133.10901, y: 108.76946}
+  - {x: -170.63539, y: -34.152393}
+  - {x: -94.41868, y: -118.02418}
+  - {x: 89.806366, y: -145.0891}
+  - {x: 168, y: -55}
+  HardBuoys:
+  - Kind: 0
+    Position: {x: 146.4766, y: 32.49552}
+  - Kind: 1
+    Position: {x: 123.75072, y: 60.521156}
+  - Kind: 0
+    Position: {x: 93.2948, y: 41.17331}
+  - Kind: 1
+    Position: {x: 70.56893, y: 69.19894}
+  - Kind: 0
+    Position: {x: 3.899997, y: 59.52071}
+  - Kind: 1
+    Position: {x: -24.901663, y: 92.113205}
+  - Kind: 0
+    Position: {x: -66.16182, y: 78.35071}
+  - Kind: 1
+    Position: {x: -94.96348, y: 110.94321}
+  - Kind: 0
+    Position: {x: -129.0077, y: 77.137596}
+  - Kind: 1
+    Position: {x: -159.72615, y: 54.64821}
+  - Kind: 0
+    Position: {x: -144.01825, y: 19.968855}
+  - Kind: 1
+    Position: {x: -174.7367, y: -2.5205326}
+  - Kind: 0
+    Position: {x: -142.70033, y: -47.050026}
+  - Kind: 1
+    Position: {x: -141.40791, y: -84.1586}
+  - Kind: 0
+    Position: {x: -104.59197, y: -88.985916}
+  - Kind: 1
+    Position: {x: -50.106644, y: -136.66296}
+  - Kind: 0
+    Position: {x: -0.5619316, y: -119.68408}
+  - Kind: 1
+    Position: {x: 42.005882, y: -150.19542}
+  - Kind: 0
+    Position: {x: 100.292305, y: -114.700966}
+  - Kind: 1
+    Position: {x: 137.96565, y: -107.9104}
+  - Kind: 0
+    Position: {x: 139.38913, y: -69.656425}
+  - Kind: 1
+    Position: {x: 181.71756, y: -32.13182}
+  - Kind: 0
+    Position: {x: 159.53244, y: -6.6181803}
+  - Kind: 1
+    Position: {x: 185.21756, y: 15.36818}
+  HardObstacles:
+  - Kind: 0
+    Position: {x: 120, y: 80}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -40, y: -160}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 132.2149, y: 28.743282}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 130.2824, y: 16.899914}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 138.01242, y: 64.27339}
+    Radius: 2.5
+  NormalAiSpeedModifier: 1
+  HardAiSpeedModifier: 1.1
+  AiSpeedModifier: 1

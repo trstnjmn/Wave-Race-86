@@ -694,3 +694,20 @@ itself instead of asking the user. Format per entry:
   11; design/course-layouts.md "Course orientation variants (user decision)"; CourseValidator
   invariants (4.1/4.2); research-log 4.5.
 - **Task:** 4.5
+
+## 4.6 — DifficultyVariant data shape and Hard-line derivation
+- **Timestamp:** 2026-12-26
+- **Question:** Where does Hard-variant data live (separate asset vs. fields on the single
+  course asset), and how is the Hard racing line derived?
+- **Decision:** Hard data lives as extra fields on the same `CourseDefinition.asset`
+  (`HardWaypoints`, `HardBuoys`, `HardObstacles`, `NormalAiSpeedModifier`,
+  `HardAiSpeedModifier`), applied via `ApplyDifficulty(DifficultyVariant)` returning a deep
+  copy — consistent with design.md Decision 11 ("one CourseDefinition.asset per course,
+  no per-difficulty assets") and with `ApplyOrientation`. The Hard line is the Normal line
+  with every non-gate waypoint shifted 7 m perpendicular to its outgoing leg (alternating
+  side), buoys re-sampled on that line, obstacles = Normal set + one extra cluster, and
+  `HardAiSpeedModifier = 1.1` (> Normal 1.0, spec "higher AI target speed"; AiRacer's
+  26 m/s clamp still caps the result). dolphin-park (open area) carries no Hard variant.
+- **Source:** openspec/changes/build-wave-race-86/specs/courses-and-water/spec.md
+  "Difficulty layout variants"; design/course-layouts.md Decision 1; design.md Decision 11.
+- **Task:** 4.6

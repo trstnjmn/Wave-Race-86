@@ -90,3 +90,9 @@ MonoBehaviour:
     LightColor: {r: 1, g: 0.9843137, b: 0.9098039, a: 1}
     WaterTint: {r: 0.08235294, g: 0.3764706, b: 0.65882355, a: 1}
     PropSet: 9
+  HardWaypoints: []
+  HardBuoys: []
+  HardObstacles: []
+  NormalAiSpeedModifier: 1
+  HardAiSpeedModifier: 1
+  AiSpeedModifier: 1

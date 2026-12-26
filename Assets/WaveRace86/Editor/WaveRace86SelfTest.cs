@@ -93,6 +93,13 @@ public static class WaveRace86SelfTest
         // CourseValidator (4 orientations × 9 assets).
         CheckOrientationVariants();
 
+        // Task 4.6: difficulty variants — every championship course carries a
+        // Hard variant with its own waypoints, buoy sequence, obstacle set and
+        // AI speed modifier (extra obstacles, different line/sequence, higher
+        // speed); both variants pass CourseValidator; CourseLibrary.Get(id,
+        // difficulty) caches the Hard copies; the open area carries none.
+        CheckDifficultyVariants();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -2328,6 +2335,149 @@ public static class WaveRace86SelfTest
         CheckCourseRejected("boundary polygon with a zero-length edge", degenerate, "zero-length edge");
     }
 
+    // Task 4.6 — difficulty variants (specs/courses-and-water/spec.md
+    // "Difficulty layout variants"): every championship course carries a Hard
+    // variant that differs in all three ways — extra obstacles, a different
+    // buoy passing line/sequence and a higher AI target speed — and both
+    // variants stay validatable by CourseValidator. The Hard data lives on
+    // the same asset (Hard* fields) and is applied via ApplyDifficulty;
+    // CourseLibrary.Get(id, difficulty) caches the runtime copies; the open
+    // practice area (dolphin-park) carries no Hard variant.
+    private static void CheckDifficultyVariants()
+    {
+        CourseLibrary.ClearCache();
+        IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
+        Check("CourseLibrary loads all 9 course assets", courses.Count == 9);
+
+        foreach (CourseDefinition course in courses)
+        {
+            string id = course.CourseId;
+
+            if (!course.IsLapCourse)
+            {
+                Check($"{id}: open area carries no Hard variant", !course.HasDifficultyVariant);
+                continue;
+            }
+
+            // --- Hard data authored on the asset ---
+            Check($"{id}: carries a Hard variant", course.HasDifficultyVariant);
+            Check($"{id}: Hard waypoints match the Normal count",
+                course.HardWaypoints.Count == course.Waypoints.Count && course.HardWaypoints.Count >= 3);
+            Check($"{id}: both lines share the gate waypoint",
+                course.HardWaypoints.Count > 0 && course.HardWaypoints[0] == course.Waypoints[0]);
+
+            // (1) extra obstacles: Hard = Normal set + extra cluster.
+            Check($"{id}: Hard has more obstacles than Normal",
+                course.HardObstacles.Count > course.Obstacles.Count);
+            bool keepsNormal = true;
+            foreach (CourseObstacle o in course.Obstacles)
+            {
+                bool found = false;
+                foreach (CourseObstacle h in course.HardObstacles)
+                {
+                    if (h.Kind == o.Kind && h.Radius == o.Radius && (h.Position - o.Position).sqrMagnitude < 1e-6f)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    keepsNormal = false;
+                    break;
+                }
+            }
+            Check($"{id}: Hard keeps every Normal obstacle", keepsNormal);
+
+            // (2) different buoy line/sequence: re-sampled on the Hard line,
+            //     valid count (≥ 6, even) and positions differ from Normal.
+            Check($"{id}: Hard buoy count is valid (≥ 6, even)",
+                course.HardBuoys.Count >= 6 && course.HardBuoys.Count % 2 == 0);
+            bool lineDiffers = false;
+            for (int i = 1; i < course.Waypoints.Count; i++)
+            {
+                if ((course.HardWaypoints[i] - course.Waypoints[i]).sqrMagnitude > 1e-4f)
+                {
+                    lineDiffers = true;
+                    break;
+                }
+            }
+            Check($"{id}: Hard racing line differs from Normal", lineDiffers);
+            bool buoysDiffer = false;
+            foreach (CourseBuoy h in course.HardBuoys)
+            {
+                bool same = false;
+                foreach (CourseBuoy n in course.Buoys)
+                {
+                    if ((h.Position - n.Position).sqrMagnitude < 1e-4f)
+                    {
+                        same = true;
+                        break;
+                    }
+                }
+                if (!same)
+                {
+                    buoysDiffer = true;
+                    break;
+                }
+            }
+            Check($"{id}: Hard buoy sequence differs from Normal", buoysDiffer);
+
+            // (3) higher AI target speed.
+            Check($"{id}: Hard AI speed modifier above Normal",
+                course.HardAiSpeedModifier > course.NormalAiSpeedModifier);
+
+            // --- both variants pass CourseValidator (spec requirement) ---
+            try
+            {
+                CourseValidator.ValidateForSelfTest(course, new HashSet<string>(StringComparer.Ordinal));
+                Check($"{id}: Normal variant passes CourseValidator", true);
+            }
+            catch (Exception e)
+            {
+                Fail($"{id}: Normal variant rejected by CourseValidator — {e.Message}");
+            }
+
+            CourseDefinition hard = course.ApplyDifficulty(DifficultyVariant.Hard);
+            Check($"{id}: ApplyDifficulty(Hard) swaps in the Hard data",
+                hard.Waypoints.Count == course.HardWaypoints.Count &&
+                hard.Buoys.Count == course.HardBuoys.Count &&
+                hard.Obstacles.Count == course.HardObstacles.Count &&
+                Mathf.Approximately(hard.AiSpeedModifier, course.HardAiSpeedModifier));
+            Check($"{id}: Hard gate stays on the shared waypoint",
+                (hard.StartGatePosition - hard.Waypoints[0]).sqrMagnitude < 1e-6f);
+            Check($"{id}: Hard copy resets the best-lap record", hard.BestLapSeconds == 0f);
+            try
+            {
+                CourseValidator.ValidateForSelfTest(hard, new HashSet<string>(StringComparer.Ordinal));
+                Check($"{id}: Hard variant passes CourseValidator", true);
+            }
+            catch (Exception e)
+            {
+                Fail($"{id}: Hard variant rejected by CourseValidator — {e.Message}");
+            }
+        }
+
+        // CourseLibrary.Get(id, difficulty): Normal returns the shared asset,
+        // Hard returns a cached runtime copy; unknown ids stay null.
+        CourseDefinition shared = CourseLibrary.Get("coral-bay");
+        CourseDefinition normalCopy = CourseLibrary.Get("coral-bay", DifficultyVariant.Normal);
+        Check("Get(id, Normal) returns the shared asset", ReferenceEquals(normalCopy, shared));
+        CourseDefinition hardCopy = CourseLibrary.Get("coral-bay", DifficultyVariant.Hard);
+        Check("Get(id, Hard) returns a runtime copy, cached per (id, difficulty)",
+            hardCopy != null && !ReferenceEquals(hardCopy, shared) &&
+            ReferenceEquals(hardCopy, CourseLibrary.Get("coral-bay", DifficultyVariant.Hard)));
+        Check("Get(id, Hard) applies the Hard obstacle set and AI speed",
+            hardCopy != null &&
+            hardCopy.Obstacles.Count > shared.Obstacles.Count &&
+            Mathf.Approximately(hardCopy.AiSpeedModifier, hardCopy.HardAiSpeedModifier));
+        CourseDefinition openHard = CourseLibrary.Get("dolphin-park", DifficultyVariant.Hard);
+        Check("Get(id, Hard) on the open area falls back to Normal geometry",
+            openHard != null && openHard.Waypoints.Count == 0 && openHard.Buoys.Count == 0);
+        Check("Get(unknown, Hard) stays null",
+            CourseLibrary.Get("no-such-course", DifficultyVariant.Hard) == null);
+    }
+
     // Runs the validator on a broken course and asserts the expected rule fires.
     private static void CheckCourseRejected(string description, CourseDefinition broken,
                                             string expectedFragment)
@@ -2370,6 +2520,12 @@ public static class WaveRace86SelfTest
         copy.StartGateDirection = source.StartGateDirection;
         copy.BestLapSeconds = source.BestLapSeconds;
         copy.Environment = source.Environment;
+        copy.HardWaypoints = new List<Vector2>(source.HardWaypoints);
+        copy.HardBuoys = new List<CourseBuoy>(source.HardBuoys);
+        copy.HardObstacles = new List<CourseObstacle>(source.HardObstacles);
+        copy.NormalAiSpeedModifier = source.NormalAiSpeedModifier;
+        copy.HardAiSpeedModifier = source.HardAiSpeedModifier;
+        copy.AiSpeedModifier = source.AiSpeedModifier;
         return copy;
     }
 

@@ -407,3 +407,25 @@ Rules:
   direction along the new first leg (flipped circulation) and swaps Red/Yellow kinds;
   MirroredReversed mirrors first, then reverses. `CourseLibrary.Get(id, variant)` caches the
   transformed copies. No spec conflict.
+
+## 4.6 — Difficulty variants (Normal vs Hard: obstacles, buoy line, AI speed)
+- **Queries:** "Wave Race 64 Hard difficulty course obstacles opponents speed increase manual"
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), a Japanese Hard-course walkthrough site (course-specific obstacle/route notes).
+- **Findings:**
+  1. Manual (difficulty section): "As the difficulty level increases, your opponent's speed
+     will increase as will the number of obstacles on the course" — difficulty raises BOTH the
+     AI target speed and the obstacle count, matching the spec's "more obstacles" + "faster AI
+     target speed" deltas.
+  2. Manual circuit table: Normal 6 courses / Hard 7 / Expert 8 — the Hard tier is a distinct
+     step up (one extra course AND harder layouts), consistent with course-layouts.md
+     "Every course gets Normal and Hard variants; Expert uses the Hard layouts".
+  3. Hard walkthroughs show course-specific extra obstacle clusters (e.g. star/rock clusters)
+     and tighter routes rather than completely new maps — supports deriving the Hard line from
+     the Normal line ("stricter buoy order and line in the same visual grammar",
+     course-layouts.md Decision 1) instead of authoring separate maps.
+- **Applied:** `DifficultyVariant` (Normal/Hard) on `CourseDefinition`: Hard carries its own
+  waypoints (a slightly stricter derived line), buoy sequence (re-sampled on the Hard line),
+  obstacles (Normal set + extra cluster) and a higher AI speed modifier (1.1 vs 1.0);
+  `ApplyDifficulty` returns a deep copy with the gate anchored at Waypoints[0]. Both variants
+  must pass `CourseValidator`. No spec conflict; the 64-check validator extension stays 4.7.

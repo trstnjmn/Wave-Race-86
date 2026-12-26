@@ -105,3 +105,76 @@ MonoBehaviour:
     LightColor: {r: 1, g: 0.972549, b: 0.90588236, a: 1}
     WaterTint: {r: 0.16470589, g: 0.49803922, b: 0.61960787, a: 1}
     PropSet: 3
+  HardWaypoints:
+  - {x: -150, y: 120}
+  - {x: -31.42768, y: 118.14714}
+  - {x: 95.6, y: 104.2}
+  - {x: 143.35922, y: 22.213594}
+  - {x: 122.84297, y: -76.39668}
+  - {x: 30.63375, y: -103.02875}
+  - {x: -85.268036, y: -104.609535}
+  - {x: -143.05406, y: -19.131758}
+  - {x: -166.90475, y: 61.15079}
+  HardBuoys:
+  - Kind: 0
+    Position: {x: -120.169426, y: 131.53532}
+  - Kind: 1
+    Position: {x: -90.90133, y: 107.075035}
+  - Kind: 0
+    Position: {x: -60.883266, y: 130.60889}
+  - Kind: 1
+    Position: {x: -0.9804423, y: 102.73204}
+  - Kind: 0
+    Position: {x: 33.39584, y: 123.10188}
+  - Kind: 1
+    Position: {x: 62.533398, y: 95.75847}
+  - Kind: 0
+    Position: {x: 117.90879, y: 89.74361}
+  - Kind: 1
+    Position: {x: 109.11063, y: 57.166588}
+  - Kind: 0
+    Position: {x: 141.7884, y: 48.7504}
+  - Kind: 1
+    Position: {x: 126.48174, y: 0.005329609}
+  - Kind: 0
+    Position: {x: 139.72046, y: -54.18842}
+  - Kind: 1
+    Position: {x: 88.7768, y: -73.74526}
+  - Kind: 0
+    Position: {x: 64.69992, y: -105.68017}
+  - Kind: 1
+    Position: {x: -8.163833, y: -91.55679}
+  - Kind: 0
+    Position: {x: -46.470455, y: -116.08149}
+  - Kind: 1
+    Position: {x: -94.58864, y: -69.396194}
+  - Kind: 0
+    Position: {x: -133.73346, y: -54.345093}
+  - Kind: 1
+    Position: {x: -139.50119, y: 11.046486}
+  - Kind: 0
+    Position: {x: -170.45764, y: 30.97255}
+  - Kind: 1
+    Position: {x: -149.73625, y: 77.45412}
+  HardObstacles:
+  - Kind: 3
+    Position: {x: 55, y: 85}
+    Radius: 2
+  - Kind: 3
+    Position: {x: 95, y: -45}
+    Radius: 2
+  - Kind: 3
+    Position: {x: -120, y: 40}
+    Radius: 2
+  - Kind: 3
+    Position: {x: -114.14706, y: 137.44196}
+    Radius: 2.5
+  - Kind: 3
+    Position: {x: -113.959564, y: 149.44049}
+    Radius: 2.5
+  - Kind: 3
+    Position: {x: -114.70954, y: 101.44634}
+    Radius: 2.5
+  NormalAiSpeedModifier: 1
+  HardAiSpeedModifier: 1.1
+  AiSpeedModifier: 1

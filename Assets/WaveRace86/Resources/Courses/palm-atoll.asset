@@ -120,3 +120,67 @@ MonoBehaviour:
     LightColor: {r: 1, g: 0.9647059, b: 0.84705883, a: 1}
     WaterTint: {r: 0.09411765, g: 0.627451, b: 0.65882355, a: 1}
     PropSet: 7
+  HardWaypoints:
+  - {x: 0, y: 130}
+  - {x: -115.6, y: 114.2}
+  - {x: -163.73901, y: 33.130493}
+  - {x: -123.882904, y: -75.82435}
+  - {x: -31.69775, y: -123.209}
+  - {x: 95.289825, y: -104.58451}
+  - {x: 161.68933, y: -13.029118}
+  - {x: 122.21359, y: 96.640785}
+  HardBuoys:
+  - Kind: 0
+    Position: {x: -27.27497, y: 114.160545}
+  - Kind: 1
+    Position: {x: -59.42503, y: 133.98946}
+  - Kind: 0
+    Position: {x: -85.07497, y: 106.26054}
+  - Kind: 1
+    Position: {x: -137.95279, y: 100.059456}
+  - Kind: 0
+    Position: {x: -129.35147, y: 67.53841}
+  - Kind: 1
+    Position: {x: -162.0223, y: 59.52471}
+  - Kind: 0
+    Position: {x: -122.57727, y: -44.463158}
+  - Kind: 1
+    Position: {x: -106.32252, y: -98.34313}
+  - Kind: 0
+    Position: {x: -72.30443, y: -88.844055}
+  - Kind: 1
+    Position: {x: -60.22994, y: -122.03546}
+  - Kind: 0
+    Position: {x: 30.0547, y: -102.02377}
+  - Kind: 1
+    Position: {x: 65.28427, y: -121.11362}
+  - Kind: 0
+    Position: {x: 102.175476, y: -74.650536}
+  - Kind: 1
+    Position: {x: 138.2038, y: -65.851944}
+  - Kind: 0
+    Position: {x: 124.08135, y: 56.02001}
+  - Kind: 1
+    Position: {x: 84.63563, y: 119.337006}
+  HardObstacles:
+  - Kind: 0
+    Position: {x: -180, y: -40}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 180, y: -50}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 40, y: -145}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -32.242455, y: 107.42581}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -30.617424, y: 95.53635}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -37.117546, y: 143.0942}
+    Radius: 2.5
+  NormalAiSpeedModifier: 1
+  HardAiSpeedModifier: 1.1
+  AiSpeedModifier: 1
