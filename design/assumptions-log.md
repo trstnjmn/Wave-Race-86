@@ -256,3 +256,43 @@ itself instead of asking the user. Format per entry:
   counter"); `design.md` Decision 3; `design/research-log.md` entry 2.4 (manual
   start-position/rocket-start text, Davenport guide + playthrough "3 2 1 go").
 - **Task:** 2.4 (race-end ordering also relevant to 4.4 AiRacer and 6.1 SceneBuilder)
+
+## 2026-12-26 14:53 — Task 3.1 water import: GUID-preserving copy, WaveSettings placement, mesh topology
+- **Decision:**
+  1. The four imported files (`Ocean50x50W750H750.asset`, `WaterShaded.shader`,
+     `LowPolyWaterMaterial.mat`, `Foam.tga`) are copied into `Assets/WaveRace86/Art/Water/`
+     **together with their original `.meta` files from the asset library, unmodified**.
+     Reason: `LowPolyWaterMaterial.mat` references `WaterShaded.shader` by GUID
+     `16516895e8a79bf49a6562c3c3b84cbf` and its `_ShoreTex` by Foam.tga's GUID
+     `5fbcffe9c2077f04186883cb39275fcc`. If Unity assigned fresh GUIDs on import, the
+     material would reference a missing shader/texture (pink water). Copying existing
+     generated `.meta` files preserves those links; this is not hand-editing metas
+     (the guardrail forbids editing them, and Unity adopts the copied GUIDs as-is).
+     The material's remaining texture GUIDs point to files outside the four-file scope and
+     fall back to Unity defaults; missing references are import warnings, not errors.
+  2. `WaveSettings.cs` lives next to `WaveRace86LowPolyWater.cs` in
+     `Assets/WaveRace86/Art/Water/` (namespace `WaveRace86`). design.md Decision 4 places
+     the rewritten water scripts there and design.md §2's folder list has no separate home
+     for water ScriptableObjects; task 3.2's `WaterHeight` (Scripts/Watercraft/) references
+     it across folders — fine while everything compiles into Assembly-CSharp (no asmdefs,
+     design.md §2).
+  3. The regenerated water mesh is an **indexed** 201×201-vertex quad grid
+     (40,401 vertices ≈ the task's "≈40k vertices"), not the original asset's de-indexed
+     triangle soup (which would be 240,000 vertices for 200×200 quads). The faceted/low-poly
+     look comes from the coarse 3.75 m grid; normals are recalculated each frame exactly as
+     the original `LowPolyWater.GenerateWaves()` does. The task's vertex budget is binding
+     over the original's de-indexing trick.
+  4. `WaveSettings` defaults are the design.md Decision 4 values: waveHeight 0.5 m,
+     waveFrequency 0.5 Hz, waveLength 15 m, waveOriginPosition (0,0,0). The original asset
+     script's `waveLength = 0.75` is explicitly superseded (design.md §4 alias analysis).
+     Calm/Normal/Wild multipliers and wave-zone multipliers are NOT added in 3.1 — they
+     belong to tasks 3.2/4.3 (`WaveConditions`); keeping 3.1 minimal avoids speculative fields.
+  5. `WaveRace86LowPolyWater` only builds/deforms the mesh and reads `WaveSettings`; it does
+     not assign the imported material or create scene objects — scene/prefab wiring lands with
+     the later SceneBuilder tasks. The "pink shader → URP/Lit fallback" clause cannot be
+     judged headlessly (`-nographics`); task 3.1's gate is the clean import/compile log, and
+     the fallback stays available for the first on-screen check.
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 3.1; `design.md` Decisions
+  §2 and §4; `design/asset-library/LowPoly Water/Materials/LowPolyWaterMaterial.mat` +
+  `.meta` GUID cross-references (verified by grep); `design/research-log.md` entry 3.1.
+- **Task:** 3.1 (placement/topology also relevant to 3.2 WaterHeight and 6.1 SceneBuilder)

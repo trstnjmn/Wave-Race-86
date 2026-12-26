@@ -195,3 +195,23 @@ Rules:
   Finished/RETIRE result. The manual's "player starts last" first-race rule is NOT
   applied (spec: player from pole); the rocket-start hook is deferred to task 3.3.
   No spec change.
+
+## 3.1 — Low-poly water surface and wave look
+- **Query:** "Wave Race 64" water waves low poly graphics jetski water surface look
+- **Sources:** https://www.nintendolife.com/reviews/n64/wave-race-64 (2016 review),
+  https://en.wikipedia.org/wiki/Wave_Race_64, https://www.cubed3.com/games/reviews/nintendo-64/wave-race-64-second-opinion
+- **Findings:**
+  1. Nintendo Life: the water "ripples and bobs away", waves "rise up and come crashing
+     down"; the N64's limits pushed the developers toward exaggerated "cartoon water" —
+     stylized, readable motion over photorealism.
+  2. Wikipedia: WR64 used the N64's alpha-blending hardware so the water was
+     simultaneously transparent and reflective; contemporaneous reviews describe it as
+     clean/clear with foam and reflections.
+  3. Cubed3: the "fake", low-poly, vibrantly coloured palette is deliberate art direction
+     ("art style over graphics"); each course has its own water mood (turquoise swells,
+     mirror-still lake, murky surge, icy blue).
+- **Applied:** Confirms the chosen approach for task 3.1 — a stylized, faceted,
+  animated low-poly surface with foam/shore shading (LowPoly Water base + `WaterShaded.shader`)
+  rather than a realistic or Gerstner shader; per-course water tints stay task 4.3/4.1
+  (environment identity spec). Wave parameters remain bound to design.md Decision 4
+  (waveHeight 0.5, waveFrequency 0.5, waveLength 15; Calm/Normal/Wild scaling). No spec conflict.
