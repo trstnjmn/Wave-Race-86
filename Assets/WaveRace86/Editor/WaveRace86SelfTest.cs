@@ -43,6 +43,9 @@ public static class WaveRace86SelfTest
         // Task 2.1: pure race rules (buoy passes, power, misses, laps, Course Out).
         CheckRaceState();
 
+        // Task 2.2: championship scoring (points, advancement tables, tie-break).
+        CheckScoring();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -305,6 +308,101 @@ public static class WaveRace86SelfTest
         third.ApplyFinishOrder(new int[] { 3, 7, 1, 2 }); // racer 1 finishes 3rd
         Check("Third place awards 2 points",
             third.FinishPosition == 3 && third.ComputePoints() == 2);
+    }
+
+    /// <summary>Task 2.2: championship scoring per specs/race-rules/spec.md —
+    /// points 7/4/2/1/0 (forwarded from Constants.PointsTable), the Normal/Hard/
+    /// Expert advancement tables and the circuit-end tie-break (whoever crossed the
+    /// Start/Finish gate first in the final race; edge cases in
+    /// design/assumptions-log.md task 2.2 entry).</summary>
+    private static void CheckScoring()
+    {
+        // Advancement tables exactly as the spec requires; table length = circuit
+        // length (Normal 6, Hard 7, Expert 8 rounds; specs/courses-and-water
+        // "Difficulty circuits").
+        CheckAdvancementTable(RaceDifficulty.Normal, new[] { 1, 2, 4, 8, 12, 16 });
+        CheckAdvancementTable(RaceDifficulty.Hard, new[] { 2, 4, 6, 10, 14, 21, 28 });
+        CheckAdvancementTable(RaceDifficulty.Expert, new[] { 2, 4, 8, 12, 16, 23, 30, 37 });
+
+        // Race points 7/4/2/1/0, forwarded from Constants.PointsTable.
+        Check("Scoring points: 1st = 7", Scoring.PointsForFinish(1) == 7);
+        Check("Scoring points: 2nd = 4", Scoring.PointsForFinish(2) == 4);
+        Check("Scoring points: 3rd = 2", Scoring.PointsForFinish(3) == 2);
+        Check("Scoring points: 4th = 1", Scoring.PointsForFinish(4) == 1);
+        Check("Scoring points: retire/DQ = 0", Scoring.PointsForFinish(5) == 0);
+
+        // Scenario "Normal circuit round 3": 3 points at the end of round 3 on
+        // Normal end the circuit because 4 points are needed to advance.
+        Check("Normal round 3 needs 4 points",
+            Scoring.PointsRequired(RaceDifficulty.Normal, 3) == 4);
+        Check("3 points at end of Normal round 3 do not advance",
+            !Scoring.ShouldAdvance(RaceDifficulty.Normal, 3, 3));
+        Check("4 points at end of Normal round 3 advance (threshold met)",
+            Scoring.ShouldAdvance(RaceDifficulty.Normal, 4, 3));
+
+        // Scenario "Expert round 4": 11 points at the end of round 4 on Expert end
+        // the circuit because 12 points are required.
+        Check("Expert round 4 needs 12 points",
+            Scoring.PointsRequired(RaceDifficulty.Expert, 4) == 12);
+        Check("11 points at end of Expert round 4 do not advance",
+            !Scoring.ShouldAdvance(RaceDifficulty.Expert, 11, 4));
+        Check("12 points at end of Expert round 4 advance (threshold met)",
+            Scoring.ShouldAdvance(RaceDifficulty.Expert, 12, 4));
+
+        // Hard thresholds and round boundaries.
+        Check("Hard round 1 needs 2 points",
+            Scoring.PointsRequired(RaceDifficulty.Hard, 1) == 2);
+        Check("Hard round 7 needs 28 points",
+            Scoring.PointsRequired(RaceDifficulty.Hard, 7) == 28);
+        Check("1 point at end of Hard round 1 does not advance",
+            !Scoring.ShouldAdvance(RaceDifficulty.Hard, 1, 1));
+        Check("Expert final round 8 needs 37 points",
+            Scoring.PointsRequired(RaceDifficulty.Expert, 8) == 37);
+        Check("Round past the circuit has no threshold",
+            Scoring.PointsRequired(RaceDifficulty.Normal, 7) == 0
+            && !Scoring.ShouldAdvance(RaceDifficulty.Normal, 99, 7));
+        Check("Round 0 has no threshold",
+            Scoring.PointsRequired(RaceDifficulty.Expert, 0) == 0);
+
+        // Scenario "Tie at circuit end": equal points are decided by whoever
+        // crossed the Start/Finish gate first in the final race; the finish order
+        // from RaceState.ApplyFinishOrder is exactly that gate order (index 0 first).
+        int[] finalOrder = { 10, 20, 30, 40 };
+        Check("Tie between 3rd and 2nd: 2nd (crossed earlier) wins",
+            Scoring.ResolveTie(new[] { 30, 20 }, finalOrder) == 20);
+        Check("Tie-break is independent of the tied-list order",
+            Scoring.ResolveTie(new[] { 20, 30 }, finalOrder) == 20);
+        Check("Tie between 1st and 4th: 1st wins",
+            Scoring.ResolveTie(new[] { 40, 10 }, finalOrder) == 10);
+        Check("Retired racer (not in the order) loses the tie",
+            Scoring.ResolveTie(new[] { 99, 20 }, finalOrder) == 20);
+        Check("All tied racers outside the order: first listed wins (deterministic)",
+            Scoring.ResolveTie(new[] { 99, 98 }, finalOrder) == 99);
+        Check("Single tied racer wins",
+            Scoring.ResolveTie(new[] { 40 }, finalOrder) == 40);
+        Check("No tied racers: no winner (-1)",
+            Scoring.ResolveTie(new int[0], finalOrder) == -1);
+    }
+
+    /// <summary>Checks a full advancement table value by value and that
+    /// AdvancementTable hands out a copy (mutating the result must not leak).</summary>
+    private static void CheckAdvancementTable(RaceDifficulty difficulty, int[] expected)
+    {
+        int[] table = Scoring.AdvancementTable(difficulty);
+        Check($"{difficulty} advancement table length == {expected.Length}",
+            table.Length == expected.Length);
+        if (table.Length != expected.Length)
+        {
+            return;
+        }
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Check($"{difficulty} advancement table[{i}] == {expected[i]}",
+                table[i] == expected[i]);
+        }
+        table[0] = -1;
+        Check($"{difficulty} AdvancementTable returns a copy",
+            Scoring.AdvancementTable(difficulty)[0] == expected[0]);
     }
 
     /// <summary>Headless fake input source for MenuNav logic tests.</summary>

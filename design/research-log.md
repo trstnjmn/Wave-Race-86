@@ -115,3 +115,28 @@ Rules:
 - **Applied:** `RaceState.RegisterBuoyPass` maps Red→correct on `BuoySide.Left` and
   Yellow→correct on `BuoySide.Right` (side = side of the craft the buoy was on);
   no spec change, scenario discrepancy logged in assumptions-log.md (task 2.1).
+
+## 2.2 — Championship points, advancement tables and tie-break
+- **Query:** Wave Race 64 championship mode points advancement tie break final race;
+  "Wave Race 64" manual championship "points" first place seventh fourth second third tie
+- **Sources:** https://nintendo64.pl/wp-content/uploads/Wave-Race-64-USA.pdf (US manual
+  scan, "Point and Round Clear" table), https://en.wikipedia.org/wiki/Wave_Race_64,
+  `design/reference-index.md` §1 (local extraction from the Nintendo e-Manual PDF and
+  manual scans)
+- **Findings:**
+  1. US manual scan "Point and Round Clear": first place = 7 points, second = 4,
+     third = 2, fourth = 1, retire = 0 — matches `Constants.PointsTable` (task 1.3)
+     and the race-rules spec "Championship points".
+  2. Local manual extraction: Normal = 6-course circuit, Hard = 7, Expert = 8; points
+     needed to advance after rounds 1–8 (Normal/Hard/Expert): 1/2/2, 2/4/4, 4/6/8,
+     8/10/12, 12/14/16, 16/21/23, –/28/30, –/–/37 → per-difficulty tables
+     Normal (1,2,4,8,12,16), Hard (2,4,6,10,14,21,28), Expert (2,4,8,12,16,23,30,37),
+     exactly the task 2.2 / spec tables; table length = circuit length per difficulty.
+  3. Manual "Round Clear" concept: every round has a points threshold that must be
+     met to clear it — matches the spec "the circuit SHALL advance only when the
+     player's total points meet the round threshold" and the game-modes spec "end
+     the circuit when advancement points are not met".
+- **Applied:** `Scoring.cs` advancement tables exactly as the spec/task; points are
+  forwarded from `Constants.PointsForPosition` (single source of truth); tie-break by
+  final-race finish order (index 0 = crossed the Start/Finish gate first). No spec
+  change; tie-break edge cases logged in assumptions-log.md (task 2.2).

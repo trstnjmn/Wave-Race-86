@@ -168,3 +168,26 @@ itself instead of asking the user. Format per entry:
   https://nexwavegames.eu/en/blogs/wave-race-64-n64-golven-boeien-sunset-bay;
   `openspec/changes/build-wave-race-86/specs/race-rules/spec.md` (scenarios).
 - **Task:** 2.1 (also relevant to 2.3 BuoyPassage adapter and 4.x AI buoy sides)
+
+## 2026-12-26 14:26 — Scoring: tie-break for riders outside the final race order; table lengths
+- **Question:** The race-rules spec decides a points tie "by whoever crossed the
+  Start/Finish gate first in the final race" but does not cover tied riders that are
+  not in the final race's finish order (retired/DQ racers score 0 and can tie). The
+  spec also gives Hard/Expert tables with 7/8 values without an explicit round range.
+- **Decision:** Table length = circuit length per difficulty (Normal 6, Hard 7,
+  Expert 8 rounds), confirmed by `design/reference-index.md` §1 and
+  `specs/courses-and-water/spec.md` "Difficulty circuits" (Normal 6, Hard 7, Expert 8
+  courses). `Scoring.ResolveTie` ranks tied racers by their index in the final race's
+  finish order (index 0 = crossed the gate first); racers missing from the order
+  (retired/DNF) lose to any racer in it; if all tied racers are outside the order, the
+  first of the input list wins (deterministic); empty input returns -1 (no winner).
+  `ShouldAdvance` = totalPoints >= threshold for the round just completed; true after
+  the final round = circuit cleared and the next difficulty unlocks (game-modes spec).
+  Race points stay single-sourced in `Constants.PointsTable` and are forwarded by
+  `Scoring.PointsForFinish` (Constants.cs header: "Advancement tables live in
+  Scoring.cs (task 2.2), not here").
+- **Source:** `openspec/changes/build-wave-race-86/specs/race-rules/spec.md`
+  (circuit advancement and tie-break; points needed to advance);
+  `design/reference-index.md` §1; `specs/courses-and-water/spec.md`;
+  `specs/game-modes/spec.md`; https://nintendo64.pl/wp-content/uploads/Wave-Race-64-USA.pdf
+- **Task:** 2.2 (also relevant to 2.4 RaceManager and the group-6 championship/results screens)
