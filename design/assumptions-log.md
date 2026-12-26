@@ -896,3 +896,24 @@ itself instead of asking the user. Format per entry:
   (code layout) and §10 (menu visual system); design/menu-style.md;
   research-log 6.1 (WR64 pause entries confirmed).
 - **Task:** 6.1
+
+## 2026-12-26 — Task 6.2: HUD formatting details not fixed by the specs
+- **Decision:**
+  1. Speed readout: integer **km/h** (`floor(m/s × 3.6)`); the specs and WR64
+     research fix no unit (WR64 NA shows MPH, JP/EU KPH), and the internal
+     speeds (Constants.CruiseSpeed 18, MaxSpeed 26) are m/s, so km/h keeps the
+     numbers in a readable 0–94 band.
+  2. Lap/elapsed/best-lap format: `mm:ss.ff` (e.g. `01:23.45`), hours folded
+     into minutes; best-lap color (red) is a presentation concern of the
+     MonoBehaviour driver, not of the pure formatter.
+  3. Start/Finish difference format: `+N.N s` (one decimal, spec scenario
+     "+1.3 s"); empty string when the player leads (spec MUST NOT show it).
+  4. Guide-arrow visibility follows `RaceState.IsOutside` (the Course Out
+     5-count state machine already encodes the 8 m perimeter proximity via
+     CourseOutTracker); the arrow direction is the direction to the nearest
+     valid course point, computed from the player position and the course
+     boundary polyline.
+- **Source:** specs/hud-and-feedback/spec.md (HUD elements, MAX POWER, 8 m
+  guide arrow, +1.3 s gap); research-log task 6.2 (WR64 manual "Screen
+  Display", JP walkthrough layout).
+- **Task:** 6.2

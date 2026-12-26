@@ -580,3 +580,32 @@ Rules:
 - **Applied:** Confirms the Task 6.1 flow and pause entries already fixed in
   specs/game-shell-and-flow/spec.md; no spec conflict. Mode list stays as the
   5 spec entries; "2P VS" is our original naming for the multiplayer entry.
+
+## Task 6.2 — Race HUD elements and formatting
+
+- **Date:** 2026-12-26
+- **Queries:**
+  1. "Wave Race 64 HUD elements best lap time red power meter MAX POWER misses X marks rank speed display"
+- **Sources:**
+  - https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf ("Screen Display" section)
+  - https://refuge.tokyo/nintendo64/00003_01.html (Japanese championship walkthrough, race-screen layout)
+  - https://shinkretrogamer.substack.com/p/wave-race-64-and-wave-race-blue-storm (speed display units)
+- **Findings:**
+  1. The WR64 manual's "Screen Display" list matches our task exactly: Elapsed
+     Time, Lap Time ("The best lap time will be displayed in red"), Rank, Lap
+     Number, Speed, Order, Number Of Misses ("an X mark will be made on the
+     markers"), Opponent Indicator ("the position of the opponent closest behind
+     you"), Power Meter ("When you reach level five, MAX POWER will be
+     displayed") and Finishing Position For Advancement.
+  2. The Japanese walkthrough confirms the layout and rules we implement: power
+     meter bottom-right with MAX POWER at level 5, misses bottom-left as X marks
+     on buoy icons, a red arrow pointing back to the route when off course,
+     order at the right edge with the player's panel in red, total/lap time
+     top-left with the best lap in red, and the gate time difference with the
+     rival ahead shown on gate crossing but NOT when passing in 1st place.
+  3. Speed display units differ per release: MPH (NA) vs KPH (JP/EU); the OpenSpec
+     specs fix no unit for the HUD speed readout.
+- **Applied:** All HUD elements of the task are implemented in `RaceHUD.cs`; the
+  speed-unit gap is resolved as an assumption (integer km/h, design/assumptions-
+  log.md task 6.2); the gate time difference follows the spec scenario (+1.3 s
+  when 1.3 s behind the rival ahead, hidden when leading). No spec conflict.

@@ -100,6 +100,13 @@ public static class WaveRace86SelfTest
         // difficulty) caches the Hard copies; the open area carries none.
         CheckDifficultyVariants();
 
+        // Task 6.2: HUD formatting and guidance geometry — lap-time format
+        // (mm:ss.ff, best lap in red), integer km/h speed, X-mark misses,
+        // "+1.3 s" gate gap hidden when leading, 5-segment power meter with
+        // MAX POWER at level 5, 8 m Course Out guide-arrow band, nearest valid
+        // course point, live order and the closest-opponent-behind indicator.
+        CheckRaceHud();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -2613,6 +2620,110 @@ public static class WaveRace86SelfTest
             min = Mathf.Min(min, Vector2.Distance(p, b.Position));
         }
         return min;
+    }
+
+    /// <summary>
+    /// Task 6.2: the pure HUD rules in RaceHudFormat — time/speed/gap/ordinal
+    /// formatting, X-mark misses, the 5-segment MAX POWER band, the 8 m Course
+    /// Out guide-arrow visibility, nearest-valid-course-point geometry, live
+    /// order and the closest-opponent-behind indicator.
+    /// </summary>
+    private static void CheckRaceHud()
+    {
+        // FormatLapTime: "mm:ss.ff" (assumptions-log 6.2), invalid reads dashes.
+        Check("FormatLapTime(0) == 00:00.00", RaceHudFormat.FormatLapTime(0f) == "00:00.00");
+        Check("FormatLapTime(83.45) == 01:23.45", RaceHudFormat.FormatLapTime(83.45f) == "01:23.45");
+        Check("FormatLapTime(65.5) == 01:05.50", RaceHudFormat.FormatLapTime(65.5f) == "01:05.50");
+        Check("FormatLapTime(3671.25) == 61:11.25", RaceHudFormat.FormatLapTime(3671.25f) == "61:11.25");
+        Check("FormatLapTime(-1) == --:--.--", RaceHudFormat.FormatLapTime(-1f) == "--:--.--");
+
+        // FormatSpeed: integer km/h, floored so it never overstates (assumptions-log 6.2).
+        Check("FormatSpeed(18 m/s) == 64", RaceHudFormat.FormatSpeed(18f) == "64");
+        Check("FormatSpeed(26 m/s) == 93", RaceHudFormat.FormatSpeed(26f) == "93");
+        Check("FormatSpeed(0) == 0", RaceHudFormat.FormatSpeed(0f) == "0");
+        Check("FormatSpeed(-3) == 0", RaceHudFormat.FormatSpeed(-3f) == "0");
+
+        // Power meter: 5 segments, MAX POWER at level 5 (spec "Power meter MAX state").
+        Check("PowerSegmentCount clamps low", RaceHudFormat.PowerSegmentCount(-2) == 0);
+        Check("PowerSegmentCount(3) == 3", RaceHudFormat.PowerSegmentCount(3) == 3);
+        Check("PowerSegmentCount(5) == 5", RaceHudFormat.PowerSegmentCount(5) == 5);
+        Check("PowerSegmentCount clamps high", RaceHudFormat.PowerSegmentCount(9) == Constants.MaxPower);
+        Check("IsMaxPower(4) false", !RaceHudFormat.IsMaxPower(4));
+        Check("IsMaxPower(5) true", RaceHudFormat.IsMaxPower(Constants.MaxPower));
+
+        // Miss X marks: one X per miss, clamped to the miss limit (WR64 markers).
+        Check("MissMarks(0) empty", RaceHudFormat.MissMarks(0) == "");
+        Check("MissMarks(2) == X X", RaceHudFormat.MissMarks(2) == "X X");
+        Check("MissMarks(5) == five X", RaceHudFormat.MissMarks(5) == "X X X X X");
+        Check("MissMarks clamps to limit", RaceHudFormat.MissMarks(9) == "X X X X X");
+
+        // Start/Finish gap: "+1.3 s" behind, hidden when leading (spec scenario).
+        Check("FormatGateGap(1.3) == +1.3 s", RaceHudFormat.FormatGateGap(1.3f) == "+1.3 s");
+        Check("FormatGateGap(1.26) rounds to +1.3 s", RaceHudFormat.FormatGateGap(1.26f) == "+1.3 s");
+        Check("FormatGateGap(0) hidden", RaceHudFormat.FormatGateGap(0f) == "");
+        Check("FormatGateGap(-0.5) hidden when leading", RaceHudFormat.FormatGateGap(-0.5f) == "");
+
+        // Ordinal suffixes for rank/order.
+        Check("Ordinal(1) == 1ST", RaceHudFormat.Ordinal(1) == "1ST");
+        Check("Ordinal(2) == 2ND", RaceHudFormat.Ordinal(2) == "2ND");
+        Check("Ordinal(3) == 3RD", RaceHudFormat.Ordinal(3) == "3RD");
+        Check("Ordinal(4) == 4TH", RaceHudFormat.Ordinal(4) == "4TH");
+        Check("Ordinal(11) == 11TH", RaceHudFormat.Ordinal(11) == "11TH");
+        Check("Ordinal(21) == 21ST", RaceHudFormat.Ordinal(21) == "21ST");
+        Check("Ordinal(0) == --", RaceHudFormat.Ordinal(0) == "--");
+
+        // Boundary distance and the 8 m guide-arrow band (spec "Course Out guide arrow").
+        List<Vector2> square = new List<Vector2>
+        {
+            new Vector2(0f, 0f), new Vector2(10f, 0f), new Vector2(10f, 10f), new Vector2(0f, 10f),
+        };
+        Check("DistanceToBoundary below edge == 3",
+            Mathf.Approximately(RaceHudFormat.DistanceToBoundary(new Vector2(5f, -3f), square), 3f));
+        Check("DistanceToBoundary right edge == 2",
+            Mathf.Approximately(RaceHudFormat.DistanceToBoundary(new Vector2(12f, 5f), square), 2f));
+        Check("DistanceToBoundary inside == 5",
+            Mathf.Approximately(RaceHudFormat.DistanceToBoundary(new Vector2(5f, 5f), square), 5f));
+        Check("GuideArrowRange == 8 m", Mathf.Approximately(RaceHudFormat.GuideArrowRangeMeters, 8f));
+        Check("Arrow visible 3 m from boundary",
+            RaceHudFormat.GuideArrowVisible(new Vector2(5f, -3f), square, false));
+        Check("Arrow hidden 20 m from boundary",
+            !RaceHudFormat.GuideArrowVisible(new Vector2(5f, -20f), square, false));
+        Check("Arrow visible while outside",
+            RaceHudFormat.GuideArrowVisible(new Vector2(5f, -50f), square, true));
+
+        // Nearest valid course point: waypoint win, centroid-nudge fallback for open areas.
+        List<Vector2> waypoints = new List<Vector2>
+        {
+            new Vector2(0f, 0f), new Vector2(10f, 0f), new Vector2(10f, 10f),
+        };
+        Check("NearestValidCoursePoint picks the near waypoint",
+            RaceHudFormat.NearestValidCoursePoint(new Vector2(9.5f, 0.5f), waypoints, square) == new Vector2(10f, 0f));
+        Vector2 nudged = RaceHudFormat.NearestValidCoursePoint(new Vector2(5f, -3f), null, square);
+        Check("Open-area fallback nudges 2 m inward",
+            Mathf.Approximately(nudged.x, 5f) && Mathf.Approximately(nudged.y, 2f));
+
+        // Live order: 1 + strictly-ahead opponents (ties keep the player's place).
+        Check("ComputeOrder all behind == 1ST", RaceHudFormat.ComputeOrder(50, new[] { 40, 45 }) == 1);
+        Check("ComputeOrder two ahead == 3rd", RaceHudFormat.ComputeOrder(50, new[] { 40, 60, 70 }) == 3);
+        Check("ComputeOrder null opponents == 1ST", RaceHudFormat.ComputeOrder(50, null) == 1);
+
+        // Nearest waypoint index (the player's progress-key stand-in).
+        Check("NearestWaypointIndex mid-leg", RaceHudFormat.NearestWaypointIndex(new Vector2(10f, 1f), waypoints) == 1);
+        Check("NearestWaypointIndex last leg", RaceHudFormat.NearestWaypointIndex(new Vector2(9f, 9.5f), waypoints) == 2);
+
+        // Opponent indicator: closest rival BEHIND only, within range (WR64).
+        List<Vector2> rivals = new List<Vector2>
+        {
+            new Vector2(5f, 10f),    // ahead — never an indicator
+            new Vector2(-3f, -10f),  // behind, ~10.4 m — the closest
+            new Vector2(0f, -100f),  // behind but beyond the 60 m range
+        };
+        Check("ClosestOpponentBehind picks the nearest behind",
+            RaceHudFormat.ClosestOpponentBehind(Vector2.zero, new Vector2(0f, 1f), rivals,
+                RaceHudFormat.OpponentIndicatorRangeMeters) == 1);
+        Check("ClosestOpponentBehind -1 when nobody behind",
+            RaceHudFormat.ClosestOpponentBehind(Vector2.zero, new Vector2(0f, 1f),
+                new List<Vector2> { new Vector2(5f, 10f) }, 60f) == -1);
     }
 
     private static void Check(string description, bool condition)
