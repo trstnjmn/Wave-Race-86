@@ -130,3 +130,22 @@ itself instead of asking the user. Format per entry:
 - **Source:** design.md Decision 7; specs/game-shell-and-flow/spec.md "Full gamepad menu
   navigation" (gamepad-only requirement).
 - **Task:** 1.5
+
+## 2026-12-26 14:07 — Wave constants: waveLength 15 m + regenerated fine water mesh
+- **Question:** The imported Ocean50x50W750H750 has 50x50 quads on 750 m (15 m facets).
+  With the originally planned waveLength 0.75 m the waves alias completely (optics flat),
+  the jetski bobs at 24-35 Hz at race speed and wave normals reach 77-82°, so "physics
+  matches the visible surface" only holds at vertices. How to fix before group 3?
+- **Decision:** Option B (user choice on the risk-review decision card): waveLength 15 m,
+  and `WaveRace86LowPolyWater` regenerates the water mesh at runtime as 200x200 quads on
+  the same 750 m x 750 m extent (~3.75 m facets, ~40k vertices), deformed with the same
+  sine formula. Result: 4 facets per wavelength, bobbing 1.2-1.7 Hz at 18-26 m/s, tilt
+  <=21° even in Wild. The imported asset stays as look/shape reference. The spec is
+  unchanged (it pins no wave constants). Updated: design.md Decisions §4, tasks.md 3.1/3.2,
+  and the workflow G3 gateFocus. NOTE: the running workflow instance loaded the script
+  before this change and its G3 gateFocus is frozen at the old constants — restart the run
+  after group 2 with groups '3,4,5,6,7' (merge G1+G2 into main and switch to main first,
+  per the preflight branch check) so the G3 gate reviews the new constants.
+- **Source:** user choice on the risk-review decision card (2026-12-26); design.md
+  Decisions §4; specs/courses-and-water/spec.md "Low-poly water surface".
+- **Task:** 3.1, 3.2 (applies to the G3 gate)

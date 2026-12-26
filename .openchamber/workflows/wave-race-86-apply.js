@@ -132,7 +132,7 @@ const GROUPS = [
     gateCommands: [
       XDG + ' unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run -logFile /tmp/opencode/wr86-gate-g3-selftest.log'
     ],
-    gateFocus: 'WaveHeight.Sample matches WaveRace86LowPolyWater within 0.05 m; waveHeight 0.5, waveFrequency 0.5, waveLength 0.75; no copied whole asset pack outside LowPoly Water subset; URP shader fallback evaluated if needed.'
+    gateFocus: 'WaveHeight.Sample matches WaveRace86LowPolyWater within 0.05 m; waveHeight 0.5, waveFrequency 0.5, waveLength 15; WaveRace86LowPolyWater regenerates a 200x200-quad runtime mesh on the 750 m extent (~3.75 m facets) and deforms it with the same formula; no copied whole asset pack outside LowPoly Water subset; URP shader fallback evaluated if needed.'
   },
   {
     n: 4,

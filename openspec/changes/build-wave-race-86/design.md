@@ -120,8 +120,12 @@ values in UI (rejected: drift).
 `Plane Meshes/Ocean50x50W750H750.asset`, `Shaders/WaterShaded.shader`,
 `Materials/LowPolyWaterMaterial.mat`, `Textures/Foam.tga`, `Scripts/LowPolyWater.cs` (as
 reference, rewritten into `Assets/WaveRace86/Art/Water/` namespace `WaveRace86`).
-Implement `WaterHeight.Sample(x, z, time)` in `Assets/WaveRace86/Scripts/Watercraft/` using the
-same formula as `LowPolyWater.GenerateWaves()`:
+`WaveRace86LowPolyWater` does not use the imported 50×50 mesh at runtime: it regenerates
+the water surface at startup as 200×200 quads on the same 750 m × 750 m extent
+(≈3.75 m facets, ≈40k vertices) and deforms it with the same sine formula below; the
+imported asset stays as look and shape reference. Implement `WaterHeight.Sample(x, z, time)`
+in `Assets/WaveRace86/Scripts/Watercraft/` using the same formula as
+`LowPolyWater.GenerateWaves()`:
 
 ```
 distance = Vector3.Distance(new Vector3(x,0,z), waveOriginPosition);
@@ -129,7 +133,7 @@ d = (distance % waveLength) / waveLength;
 y = waveHeight * sin(time * 2π * waveFrequency + 2π * d);
 ```
 
-Default waveHeight 0.5, waveFrequency 0.5, waveLength 0.75. Calm/Normal/Wild scale waveHeight
+Default waveHeight 0.5, waveFrequency 0.5, waveLength 15. Calm/Normal/Wild scale waveHeight
 (0.25/0.5/0.9) and frequency (0.35/0.5/0.75). The GPU mesh and CPU sample share those values
 via a `WaveSettings` ScriptableObject so physics = optics.
 
@@ -139,11 +143,21 @@ frequency, waveLength, wave-zone multipliers). Any change to the wave formula or
 settings requires updating both sides and re-running the Task 3.2 self-test with
 non-default presets and a non-zero origin; the ≤0.05 m agreement is the gate.
 
+**Why 15 m wavelength and a regenerated mesh:** the imported mesh has 15 m facets
+(750 m / 50). With the originally planned 0.75 m wavelength the waves alias completely
+(20 facets per wavelength — the surface looks flat), the craft bobs at 24–35 Hz at race
+speed (18–26 m/s) and wave normals reach 77–82°, so "physics matches the visible surface"
+only holds at vertices, not in between. With waveLength 15 m on ≈3.75 m facets there are
+4 facets per wavelength, bobbing is 1.2–1.7 Hz, and tilt stays ≤21° even in Wild
+(amplitude 0.9 m): waves are visible, rideable, and CPU and mesh agree between vertices.
+
 **Rationale:** the user explicitly wants the LowPoly Water look; the original asset has no CPU
 height query, so the jet ski would otherwise float through waves.
 
 **Alternatives:** Gerstner shader (rejected: heavier, different look), static water plane
-(rejected: no wave gameplay), full Gerstner CPU+GPU rewrite (deferred).
+(rejected: no wave gameplay), full Gerstner CPU+GPU rewrite (deferred), keep the imported
+50×50 mesh at runtime (rejected: 15 m facets alias any playable wavelength — even with
+15 m waves the optics stay flat).
 
 **Platform boundary:** `WaterShaded.shader` targets URP-compatible built-in-style lighting;
 verify on Linux URP. If it renders pink, use `Universal Render Pipeline/Lit` with the same
