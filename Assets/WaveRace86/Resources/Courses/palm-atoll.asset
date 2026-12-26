@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9590ad1eda855529fadec823a8d095f1, type: 3}
+  m_Name: palm-atoll
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRace86.CourseDefinition
+  CourseId: palm-atoll
+  DisplayName: Palm Atoll
+  IsLapCourse: 1
+  Waypoints:
+  - {x: 0, y: 130}
+  - {x: -110, y: 110}
+  - {x: -170, y: 30}
+  - {x: -120, y: -70}
+  - {x: -30, y: -130}
+  - {x: 90, y: -100}
+  - {x: 168, y: -10}
+  - {x: 120, y: 90}
+  Buoys:
+  - Kind: 0
+    Position: {x: -34.520042, y: 111.5269}
+  - Kind: 1
+    Position: {x: -75.47996, y: 128.4731}
+  - Kind: 0
+    Position: {x: -120.4, y: 76.13334}
+  - Kind: 1
+    Position: {x: -159.6, y: 63.866665}
+  - Kind: 0
+    Position: {x: -68.3436, y: -90.015396}
+  - Kind: 1
+    Position: {x: 32.910427, y: -126.64171}
+  - Kind: 0
+    Position: {x: 133.18172, y: 34.807228}
+  - Kind: 1
+    Position: {x: 63.79473, y: 121.3842}
+  BoundaryPolygon:
+  - {x: -195, y: 150}
+  - {x: 150, y: 160}
+  - {x: 200, y: 60}
+  - {x: 195, y: -60}
+  - {x: 90, y: -160}
+  - {x: -90, y: -165}
+  - {x: -195, y: -70}
+  Obstacles:
+  - Kind: 0
+    Position: {x: -180, y: -40}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 180, y: -50}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 40, y: -145}
+    Radius: 2.5
+  WavePreset: {fileID: 0}
+  WaveOrigin: {x: 0, y: -240}
+  WindDirection: {x: 0, y: 1}
+  WaveZones:
+  - Kind: 0
+    Label: south channel
+    Polygon:
+    - {x: -140, y: -170}
+    - {x: 140, y: -170}
+    - {x: 140, y: -60}
+    - {x: -140, y: -60}
+    AmplitudeScale: 1.5
+  - Kind: 0
+    Label: west outer ramp
+    Polygon:
+    - {x: -195, y: -90}
+    - {x: -100, y: -90}
+    - {x: -100, y: 40}
+    - {x: -195, y: 40}
+    AmplitudeScale: 1.5
+  - Kind: 0
+    Label: east outer ramp
+    Polygon:
+    - {x: 80, y: -110}
+    - {x: 195, y: -110}
+    - {x: 195, y: 40}
+    - {x: 80, y: 40}
+    AmplitudeScale: 1.5
+  - Kind: 1
+    Label: north channel behind dumbbell
+    Polygon:
+    - {x: -150, y: 55}
+    - {x: 150, y: 55}
+    - {x: 150, y: 165}
+    - {x: -150, y: 165}
+    AmplitudeScale: 0.4
+  - Kind: 2
+    Label: SW double-arrow sign
+    Polygon:
+    - {x: -160, y: -110}
+    - {x: -90, y: -110}
+    - {x: -90, y: -50}
+    - {x: -160, y: -50}
+    AmplitudeScale: 1.5
+  - Kind: 2
+    Label: SE double-arrow sign
+    Polygon:
+    - {x: 60, y: -130}
+    - {x: 130, y: -130}
+    - {x: 130, y: -70}
+    - {x: 60, y: -70}
+    AmplitudeScale: 1.5
+  StartGatePosition: {x: 0, y: 130}
+  StartGateDirection: {x: -1, y: 0}
+  BestLapSeconds: 0
+  Environment:
+    SkyColor: {r: 0.43529412, g: 0.7647059, b: 0.9098039, a: 1}
+    FogColor: {r: 0.72156864, g: 0.89411765, b: 0.9411765, a: 1}
+    LightColor: {r: 1, g: 0.9647059, b: 0.84705883, a: 1}
+    WaterTint: {r: 0.09411765, g: 0.627451, b: 0.65882355, a: 1}

@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9590ad1eda855529fadec823a8d095f1, type: 3}
+  m_Name: fortress-reef
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRace86.CourseDefinition
+  CourseId: fortress-reef
+  DisplayName: Fortress Reef
+  IsLapCourse: 1
+  Waypoints:
+  - {x: 0, y: 130}
+  - {x: 110, y: 115}
+  - {x: 170, y: 40}
+  - {x: 140, y: -60}
+  - {x: 30, y: -110}
+  - {x: -90, y: -95}
+  - {x: -160, y: -100}
+  - {x: -190, y: 20}
+  Buoys:
+  - Kind: 0
+    Position: {x: 38.288025, y: 136.88997}
+  - Kind: 1
+    Position: {x: 71.711975, y: 108.11004}
+  - Kind: 0
+    Position: {x: 139.37042, y: 97.49634}
+  - Kind: 1
+    Position: {x: 140.62958, y: 57.503662}
+  - Kind: 0
+    Position: {x: 89.96564, y: -95.9244}
+  - Kind: 1
+    Position: {x: -28.511583, y: -90.59267}
+  - Kind: 0
+    Position: {x: -124.145035, y: -109.469505}
+  - Kind: 1
+    Position: {x: -163.35829, y: -37.089573}
+  BoundaryPolygon:
+  - {x: -190, y: 150}
+  - {x: 190, y: 150}
+  - {x: 200, y: 20}
+  - {x: 185, y: -110}
+  - {x: 40, y: -160}
+  - {x: -130, y: -160}
+  - {x: -200, y: -50}
+  Obstacles:
+  - Kind: 0
+    Position: {x: 0, y: -140}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: -60, y: -140}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 150, y: -95}
+    Radius: 2.5
+  WavePreset: {fileID: 0}
+  WaveOrigin: {x: 0, y: -240}
+  WindDirection: {x: 0, y: 1}
+  WaveZones:
+  - Kind: 0
+    Label: south channel
+    Polygon:
+    - {x: -180, y: -165}
+    - {x: 175, y: -165}
+    - {x: 175, y: -70}
+    - {x: -180, y: -70}
+    AmplitudeScale: 1.5
+  - Kind: 0
+    Label: east circular pad
+    Polygon:
+    - {x: 115, y: -75}
+    - {x: 200, y: -75}
+    - {x: 200, y: 75}
+    - {x: 115, y: 75}
+    AmplitudeScale: 1.5
+  - Kind: 1
+    Label: fort sheltered north channel
+    Polygon:
+    - {x: -140, y: 55}
+    - {x: 130, y: 55}
+    - {x: 130, y: 145}
+    - {x: -140, y: 145}
+    AmplitudeScale: 0.4
+  - Kind: 1
+    Label: west docks shelter
+    Polygon:
+    - {x: -195, y: -110}
+    - {x: -100, y: -110}
+    - {x: -100, y: 45}
+    - {x: -195, y: 45}
+    AmplitudeScale: 0.4
+  StartGatePosition: {x: 0, y: 130}
+  StartGateDirection: {x: 1, y: 0}
+  BestLapSeconds: 0
+  Environment:
+    SkyColor: {r: 0.56078434, g: 0.7882353, b: 0.9098039, a: 1}
+    FogColor: {r: 0.77254903, g: 0.8862745, b: 0.9411765, a: 1}
+    LightColor: {r: 1, g: 0.9490196, b: 0.8, a: 1}
+    WaterTint: {r: 0.11764706, g: 0.43529412, b: 0.5568628, a: 1}

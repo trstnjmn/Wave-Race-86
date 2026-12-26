@@ -519,3 +519,52 @@ itself instead of asking the user. Format per entry:
 - **Source:** `specs/race-rules/spec.md` "Engine power"; research-log 3.4
   (manual Watercraft Setting); implementation in Scripts/Watercraft/JetskiController.cs.
 - **Task:** 3.4
+
+## 2026-12-26 18:40 — Task 4.1 course-data authoring decisions
+- **Decision:** Nine decisions for generating the CourseDefinition assets:
+  1. Coordinates are derived from `design/course-layouts.md` (the agreed interpretation layer);
+     the map images are design references, not blueprints, and `CourseValidator.Run` is the
+     acceptance gate (`design/course-map-guide.md` conversion procedure).
+  2. Task 4.1 authors ONE dataset per course (the Normal baseline). `CourseVariant` orientations
+     (task 4.5), `DifficultyVariant` Normal/Hard (task 4.6) and the 64-variant validator sweep
+     (task 4.7) layer on top of these assets; 4.1 validates the 9 base assets.
+  3. Course extents stay within ±300 m of the origin so every course fits the 750 m × 750 m water
+     extent (design.md Decision 4) with room for the wave origin on the open-water side.
+  4. Buoy counts are even (8–12) so strict Red/Yellow alternation also holds across the loop seam;
+     buoys are sampled along the center-line with alternating ±12 m lateral offsets (WR64 slalom),
+     skipping positions within 22 m of a waypoint, inside the boundary margin, inside land polygons
+     or closer than 12 m to an already-placed buoy.
+  5. Obstacle safety radius is 6 m from any buoy or center-line waypoint (courses-and-water spec
+     "Obstacle placement validation"); obstacles also stay inside the boundary and outside land.
+  6. Wave-zone amplitude scales: BIG 1.5, SMALL 0.4, RAMP 1.5 (course-layouts.md common model).
+     Wave origins/winds follow the confirmed per-course table in course-layouts.md (settled
+     decision 3).
+  7. `dolphin-park`: no buoys, no waypoints, no start gate, `isLapCourse = false`; an outer
+     boundary polygon contains the open area; land = crescent island + small SW tree island;
+     stunt checkpoints/rings are added by the later Stunt Mode tasks (not in the 4.1 field list).
+  8. `CourseLibrary` carries the authoritative circuit composition (Normal 6 / Hard 7 / Expert 8,
+     course-layouts.md "Circuit composition") and the confirmed display names; Expert uses the
+     Reversed orientation at runtime (task 4.5), not a separate asset.
+  9. Start-gate direction must agree with the first waypoint leg within 20°; gate arrows come from
+     course-layouts.md (coral-bay west/CCW, amber-bay west, harbor-blue east/CW, neon-city west,
+     fortress-reef east/CW, mirror-lake west/CCW, palm-atoll west/CCW, frost-coast north).
+- **Source:** `design/course-layouts.md` (layout + settled decisions), `design/course-map-guide.md`
+  (conversion procedure), `design/reference-index.md` §6 (image crosswalk), research-log 4.1.
+- **Task:** 4.1
+
+### Addendum — obstacle clearance rules (2026-12-26, appended while writing CourseValidator)
+
+- The buoy sampler (`CourseAuthoring.SampleBuoys`) skips candidate positions closer than **8 m to
+  any obstacle**, on top of the ≥6 m spec safety radius, so generated buoys always clear obstacles.
+- Authoring guideline for hand-placed obstacles: **≥20 m from the center-line** and **≥10 m from
+  boundary edges**, so obstacles read as scenery off the racing line.
+- **Relaxation:** at the two narrow-channel difficulty points — mirror-lake's east-channel rock
+  grid and frost-coast's ice-block channel — the center-line rule is relaxed to **≥10 m** because
+  the channel is only ~30–40 m wide and the obstacles *are* the difficulty (spec: "higher
+  difficulties MUST increase ... obstacle count"; the 4.6 Hard variants will add more, not move
+  these). The validator still enforces the binding **6 m safety radius** from every buoy and
+  waypoint (spec "Obstacle placement validation"), and the 8 m sampler filter keeps buoys clear.
+- **Source:** `specs/courses-and-water/spec.md` "Boundary buoys and obstacles",
+  `design/course-layouts.md` §3 (mirror-lake black square grid) and §7 (frost-coast narrow
+  passages).
+- **Task:** 4.1

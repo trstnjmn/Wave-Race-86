@@ -1,0 +1,111 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9590ad1eda855529fadec823a8d095f1, type: 3}
+  m_Name: amber-bay
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRace86.CourseDefinition
+  CourseId: amber-bay
+  DisplayName: Amber Bay
+  IsLapCourse: 1
+  Waypoints:
+  - {x: -95, y: 55}
+  - {x: -175, y: 40}
+  - {x: -160, y: -55}
+  - {x: -75, y: -115}
+  - {x: 25, y: -125}
+  - {x: 140, y: -55}
+  - {x: 160, y: 85}
+  - {x: 30, y: 95}
+  Buoys:
+  - Kind: 0
+    Position: {x: -119.4552, y: 38.205536}
+  - Kind: 1
+    Position: {x: -150.54478, y: 56.794464}
+  - Kind: 0
+    Position: {x: -158.14685, y: 10.204883}
+  - Kind: 1
+    Position: {x: -176.85315, y: -25.204887}
+  - Kind: 0
+    Position: {x: -124.746475, y: -65.19639}
+  - Kind: 1
+    Position: {x: -110.253525, y: -104.80361}
+  - Kind: 0
+    Position: {x: -40.47262, y: -106.39289}
+  - Kind: 1
+    Position: {x: -9.527376, y: -133.60712}
+  - Kind: 0
+    Position: {x: 76.260635, y: -79.74962}
+  - Kind: 1
+    Position: {x: 161.8794, y: 13.302944}
+  - Kind: 0
+    Position: {x: 94.07964, y: 78.03535}
+  - Kind: 1
+    Position: {x: -36.15731, y: 86.42909}
+  BoundaryPolygon:
+  - {x: -195, y: 45}
+  - {x: -195, y: 120}
+  - {x: 60, y: 120}
+  - {x: 190, y: 90}
+  - {x: 190, y: -85}
+  - {x: 60, y: -155}
+  - {x: -145, y: -155}
+  - {x: -195, y: -65}
+  Obstacles:
+  - Kind: 0
+    Position: {x: -140, y: 90}
+    Radius: 2.5
+  - Kind: 0
+    Position: {x: 85, y: -130}
+    Radius: 2.5
+  WavePreset: {fileID: 0}
+  WaveOrigin: {x: -230, y: -140}
+  WindDirection: {x: 0.85, y: 0.52}
+  WaveZones:
+  - Kind: 0
+    Label: west leg (sunset swell)
+    Polygon:
+    - {x: -190, y: -60}
+    - {x: -190, y: 110}
+    - {x: -110, y: 110}
+    - {x: -110, y: -60}
+    AmplitudeScale: 1.5
+  - Kind: 0
+    Label: south leg (sunset swell)
+    Polygon:
+    - {x: -140, y: -150}
+    - {x: 60, y: -150}
+    - {x: 60, y: -90}
+    - {x: -140, y: -90}
+    AmplitudeScale: 1.5
+  - Kind: 1
+    Label: peninsula lee (east channel)
+    Polygon:
+    - {x: 90, y: -40}
+    - {x: 185, y: -40}
+    - {x: 185, y: 80}
+    - {x: 90, y: 80}
+    AmplitudeScale: 0.4
+  - Kind: 2
+    Label: south ramp bars
+    Polygon:
+    - {x: -90, y: -135}
+    - {x: -20, y: -135}
+    - {x: -20, y: -90}
+    - {x: -90, y: -90}
+    AmplitudeScale: 1.5
+  StartGatePosition: {x: -95, y: 55}
+  StartGateDirection: {x: -1, y: 0}
+  BestLapSeconds: 0
+  Environment:
+    SkyColor: {r: 0.9490196, g: 0.6509804, b: 0.3529412, a: 1}
+    FogColor: {r: 0.9607843, g: 0.78431374, b: 0.6039216, a: 1}
+    LightColor: {r: 1, g: 0.8509804, b: 0.65882355, a: 1}
+    WaterTint: {r: 0.16470589, g: 0.43529412, b: 0.46666667, a: 1}

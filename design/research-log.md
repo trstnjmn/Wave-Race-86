@@ -287,3 +287,26 @@ Rules:
   NORMAL preset = every axis at the neutral middle. Top speed stays capped at the spec's
   26 m/s at MAX power (race-rules spec), so Top End/Loose speed gains apply below the cap.
   No spec conflict.
+
+## 4.1 — Course layouts, buoy sequences and circuit composition
+- **Queries:** "Wave Race 64 course maps buoy rules red yellow pass right left championship
+  courses"; "Wave Race 64 Sunny Beach course layout waypoints start finish gate direction"
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://games.davenportz.com/nintendo/n64/Wave-Race-64.php (course guide),
+  https://en.wikipedia.org/wiki/Wave_Race_64
+- **Findings:**
+  1. Manual "Route Buoy": "Red and yellow buoys mark the race course. Make sure to pass to the
+     right of a red buoy, and left of a yellow buoy." — matches race-rules spec and the
+     RaceState.IsCorrectSide semantics already implemented (red = buoy on craft's left).
+  2. Manual Course Select: nine courses selectable including Dolphin Park, and "Dolphin Park is
+     not available in this mode" (Championship) — confirms dolphin-park is an open warm-up/practice
+     area outside the championship circuits, not a lap course with a buoy sequence.
+  3. Davenport Games course guide: Sunny Beach is "a simple oval circuit with minimal obstacles"
+     and "in the harder modes, you will find spikes on the second straight" (Hard = same shape,
+     more obstacles); Port Blue Expert "blocks off the original tunnel, requiring the alternate
+     tunnel" (difficulty can change the line); Twilight City is built around ramps/walls. This
+     backs the Normal/Hard variant approach (same course shape, extra obstacles, stricter line)
+     and the ramp/wave-zone concept in design/course-layouts.md.
+- **Applied:** CourseAuthoring generates the 8 lap courses + open dolphin-park with alternating
+  red/yellow buoy sequences per design/course-layouts.md; research adds no new constraints —
+  specs and layout docs were already definitive.

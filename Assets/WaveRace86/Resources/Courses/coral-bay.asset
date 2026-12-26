@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9590ad1eda855529fadec823a8d095f1, type: 3}
+  m_Name: coral-bay
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRace86.CourseDefinition
+  CourseId: coral-bay
+  DisplayName: Coral Bay
+  IsLapCourse: 1
+  Waypoints:
+  - {x: 0, y: 100}
+  - {x: -120, y: 80}
+  - {x: -150, y: 0}
+  - {x: -120, y: -80}
+  - {x: 0, y: -100}
+  - {x: 120, y: -80}
+  - {x: 150, y: 0}
+  - {x: 120, y: 80}
+  Buoys:
+  - Kind: 0
+    Position: {x: -38.027214, y: 81.49661}
+  - Kind: 1
+    Position: {x: -81.972786, y: 98.50339}
+  - Kind: 0
+    Position: {x: -118.76405, y: 49.11985}
+  - Kind: 1
+    Position: {x: -151.23595, y: 30.880146}
+  - Kind: 0
+    Position: {x: -123.76405, y: -35.78652}
+  - Kind: 1
+    Position: {x: -61.972786, y: -101.83673}
+  - Kind: 0
+    Position: {x: 58.027214, y: -78.16327}
+  - Kind: 1
+    Position: {x: 146.23595, y: -44.21348}
+  - Kind: 0
+    Position: {x: 123.76405, y: 35.78652}
+  - Kind: 1
+    Position: {x: 61.972786, y: 101.83673}
+  BoundaryPolygon:
+  - {x: -150, y: 150}
+  - {x: 150, y: 150}
+  - {x: 190, y: 70}
+  - {x: 190, y: -70}
+  - {x: 150, y: -150}
+  - {x: -150, y: -150}
+  - {x: -190, y: -70}
+  - {x: -190, y: 70}
+  Obstacles: []
+  WavePreset: {fileID: 0}
+  WaveOrigin: {x: 0, y: -220}
+  WindDirection: {x: 0, y: 1}
+  WaveZones:
+  - Kind: 0
+    Label: south channel
+    Polygon:
+    - {x: -140, y: -140}
+    - {x: 140, y: -140}
+    - {x: 140, y: -60}
+    - {x: -140, y: -60}
+    AmplitudeScale: 1.5
+  - Kind: 1
+    Label: north channel (lee of sandbar)
+    Polygon:
+    - {x: -140, y: 60}
+    - {x: 140, y: 60}
+    - {x: 140, y: 115}
+    - {x: -140, y: 115}
+    AmplitudeScale: 0.4
+  - Kind: 2
+    Label: SE corner jump
+    Polygon:
+    - {x: 90, y: -110}
+    - {x: 150, y: -110}
+    - {x: 150, y: -55}
+    - {x: 90, y: -55}
+    AmplitudeScale: 1.5
+  StartGatePosition: {x: 0, y: 100}
+  StartGateDirection: {x: -1, y: 0}
+  BestLapSeconds: 0
+  Environment:
+    SkyColor: {r: 0.49411765, g: 0.78431374, b: 0.8901961, a: 1}
+    FogColor: {r: 0.7490196, g: 0.8901961, b: 0.9411765, a: 1}
+    LightColor: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+    WaterTint: {r: 0.12156863, g: 0.5411765, b: 0.54901963, a: 1}

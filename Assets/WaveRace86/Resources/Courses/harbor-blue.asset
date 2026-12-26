@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9590ad1eda855529fadec823a8d095f1, type: 3}
+  m_Name: harbor-blue
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRace86.CourseDefinition
+  CourseId: harbor-blue
+  DisplayName: Blue Harbor
+  IsLapCourse: 1
+  Waypoints:
+  - {x: -150, y: 120}
+  - {x: -30, y: 125}
+  - {x: 90, y: 100}
+  - {x: 150, y: 20}
+  - {x: 120, y: -70}
+  - {x: 30, y: -110}
+  - {x: -80, y: -100}
+  - {x: -150, y: -20}
+  - {x: -160, y: 60}
+  Buoys:
+  - Kind: 0
+    Position: {x: -110.499565, y: 133.65627}
+  - Kind: 1
+    Position: {x: -69.500435, y: 111.343735}
+  - Kind: 0
+    Position: {x: 32.447453, y: 124.247765}
+  - Kind: 1
+    Position: {x: 110.4, y: 52.8}
+  - Kind: 0
+    Position: {x: 79.873665, y: -100.96574}
+  - Kind: 1
+    Position: {x: -23.91357, y: -93.049286}
+  - Kind: 0
+    Position: {x: -124.03092, y: -67.902054}
+  - Kind: 1
+    Position: {x: -143.09267, y: 21.488417}
+  BoundaryPolygon:
+  - {x: -190, y: 160}
+  - {x: 120, y: 160}
+  - {x: 190, y: 80}
+  - {x: 190, y: -100}
+  - {x: 80, y: -160}
+  - {x: -140, y: -160}
+  - {x: -190, y: -60}
+  Obstacles:
+  - Kind: 3
+    Position: {x: 55, y: 85}
+    Radius: 2
+  - Kind: 3
+    Position: {x: 95, y: -45}
+    Radius: 2
+  - Kind: 3
+    Position: {x: -120, y: 40}
+    Radius: 2
+  WavePreset: {fileID: 0}
+  WaveOrigin: {x: -240, y: 0}
+  WindDirection: {x: 1, y: 0}
+  WaveZones:
+  - Kind: 0
+    Label: west mouth
+    Polygon:
+    - {x: -195, y: -70}
+    - {x: -110, y: -70}
+    - {x: -110, y: 110}
+    - {x: -195, y: 110}
+    AmplitudeScale: 1.5
+  - Kind: 0
+    Label: outer north dock leg
+    Polygon:
+    - {x: -160, y: 95}
+    - {x: 120, y: 95}
+    - {x: 120, y: 165}
+    - {x: -160, y: 165}
+    AmplitudeScale: 1.5
+  - Kind: 1
+    Label: sheltered SE basin
+    Polygon:
+    - {x: -90, y: -165}
+    - {x: 195, y: -165}
+    - {x: 195, y: -10}
+    - {x: -90, y: -10}
+    AmplitudeScale: 0.4
+  - Kind: 2
+    Label: west double-arrow signs
+    Polygon:
+    - {x: -195, y: -45}
+    - {x: -135, y: -45}
+    - {x: -135, y: 15}
+    - {x: -195, y: 15}
+    AmplitudeScale: 1.5
+  StartGatePosition: {x: -150, y: 120}
+  StartGateDirection: {x: 1, y: 0}
+  BestLapSeconds: 0
+  Environment:
+    SkyColor: {r: 0.5294118, g: 0.80784315, b: 0.92156863, a: 1}
+    FogColor: {r: 0.7490196, g: 0.8784314, b: 0.93333334, a: 1}
+    LightColor: {r: 1, g: 0.972549, b: 0.90588236, a: 1}
+    WaterTint: {r: 0.16470589, g: 0.49803922, b: 0.61960787, a: 1}
