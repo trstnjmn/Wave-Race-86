@@ -63,6 +63,15 @@
       "platforms": [
         "linux"
       ]
+    },
+    {
+      "id": "research-log",
+      "name": "Recherche-Log",
+      "command": "cat design/research-log.md",
+      "icon": "terminal",
+      "platforms": [
+        "linux"
+      ]
     }
   ]
 }

@@ -4,6 +4,11 @@ Implementation is done with `/openspec-apply-change` by Qwen4 or Glimmer, one ta
 Every Unity CLI command below is run from `/home/torsten/DEV/Wave-Race-86` with the XDG prefix
 from `AGENTS.md` when `unity license status` reports no license. Verify each task before the next.
 
+Before each tracked task, during an autonomous run, do one bounded
+"Wave Race 64 <topic>" research pass as specified in `design/autonomous-run.md`
+and log it in `design/research-log.md`; pure tooling/build/git tasks may skip it.
+Research is design reference only and never changes these specs.
+
 ## 1. Unity bootstrap and foundation
 
 - [ ] 1.1 Bootstrap the Unity project: run `unity projects create Wave-Race-86-Bootstrap --output-dir /tmp/opencode/unity --template 3d --bare --no-cloud --non-interactive --format json`, then copy its `Assets/`, `Packages/`, `ProjectSettings/` into the repo root (do not overwrite OpenSpec/design files); verify `ProjectSettings/ProjectVersion.txt` contains 6000.3.31f1 and `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-bootstrap.log` exits 0 with no compile errors.

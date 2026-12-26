@@ -49,6 +49,10 @@ and the prompt text from `.opencode/commands/overnight.md`.
   (course maps, buoy/pass rules, HUD, race flow, stunt moves, controller feel)
   and uses public pages/images as **design reference only** — never ROMs,
   copyrighted assets, logos or code.
+- Before each tracked task does one short, bounded research pass on the task's
+  Wave Race 64 topic (max 2 queries, 3 sources) and logs findings plus source
+  URLs in `design/research-log.md`; skips pure tooling tasks. Online material
+  never overrides a spec.
 - Logs every assumption in `design/assumptions-log.md` (timestamp, question,
   decision, source file/URL) instead of asking.
 - Works task by task; one branch per task group; commits after each green task;
@@ -60,6 +64,7 @@ and the prompt text from `.opencode/commands/overnight.md`.
 ```bash
 cat AUTONOMOUS_REPORT.md
 cat design/assumptions-log.md
+cat design/research-log.md
 git branch -a
 openspec status --change build-wave-race-86
 git status --short

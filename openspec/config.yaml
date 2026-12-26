@@ -38,6 +38,7 @@ operations:
     guidance:
       - Create ONE branch per task group before starting that group (`git switch -c feature/wr86-g<N>-<topic>`, see AGENTS.md for the exact list); never commit implementation work to main. The user merges in OpenChamber.
       - In autonomous/overnight runs never ask the user; resolve ambiguities from the plan docs, then search the web for Wave Race 64 references (design reference only, no ROM or asset downloads), log assumptions with sources in design/assumptions-log.md, and stop only on a hard blocker with AUTONOMOUS_REPORT.md.
+      - Before each task do one bounded Wave Race 64 research pass (max 2 queries and 3 sources), log findings and URLs in design/research-log.md, then implement; skip for pure tooling tasks and never let research override a spec.
       - Work in small increments; after each task run the Unity headless compile/self-test and report the command and result.
       - Keep platform-specific code behind interfaces so Windows/Android can be added without rewriting gameplay.
       - Never hand-edit generated .meta files by hand; let Unity generate them, then commit them.

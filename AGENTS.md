@@ -77,6 +77,11 @@ whole change. When that command or an automation prompt starts the run:
 - Then choose the option consistent with the specs and log the assumption
   (timestamp, question, decision, source file/URL, task) in
   `design/assumptions-log.md`, then continue.
+- **Before each task**, do one bounded Wave Race 64 research pass on that task's
+  topic (max 2 queries, max 3 sources, 1-3 concrete facts) and append a short
+  entry with task id, query and source URLs to `design/research-log.md`. Skip
+  only for pure tooling/build/git tasks. Research never overrides a spec;
+  conflicts go to `design/assumptions-log.md`. No ROM/asset/code downloads.
 - Work through `tasks.md` in order, mark checkboxes only after verification
   passed, commit per green task on the group's branch, and report each command
   and result. Retry a failed verification at most 3 times with the documented fix.
