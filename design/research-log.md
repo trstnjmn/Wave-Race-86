@@ -55,3 +55,24 @@ Rules:
   CourseOutCount 5, points 7/4/2/1/0); no spec change. Note: the manual says the player
   starts LAST in race 1, while race-rules/spec.md says pole position — spec wins, logged
   in assumptions-log.md (relevant to task 2.4, not to Constants).
+
+## 1.4 — Boot/Menu/Race scene flow and platform boundary
+- **Query:** Wave Race 64 title screen main menu flow start race options screens
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf,
+  https://archive.org/download/Nintendo-Hi-Res-Manuals-2026/Nintendo%2064%20Games/Manual_Nintendo64_WaveRace64_EN_hocr.html,
+  https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/12009
+- **Findings:**
+  1. Manual: after the demo, START shows the title screen; START again shows the
+     Game Mode menu (Championship, Time Trials, Stunt Mode, 2P VS, OPTIONS) — the
+     title screen and the mode menu are distinct screens, matching our Boot → Menu
+     scene split (Boot scene = title, Menu scene = mode menu/setup).
+  2. Manual (Time Trials pause): "Quit The Game — Quit this mode and return to the
+     title screen"; WR64 returns to the title screen on quit, while
+     game-shell-and-flow/spec.md says the Menu scene loads — spec wins.
+  3. Manual: Watercraft Select is reached from the mode menu and B returns to the
+     previous screen — consistent with our Menu hierarchy requirement (task 6.x),
+     no change for 1.4.
+- **Applied:** confirms the Boot/Menu/Race scene names and the Boot → Menu → Race
+  order in GameFlow.cs; no spec change. The WR64 "return to title screen" quit
+  behaviour differs from our spec (Menu scene) — spec is binding, noted here and
+  in assumptions-log.md for task 6.1/6.4.

@@ -70,3 +70,44 @@ itself instead of asking the user. Format per entry:
 - **Source:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf;
   openspec/changes/build-wave-race-86/specs/race-rules/spec.md ("Laps and start position").
 - **Task:** 1.3 (note for 2.4)
+
+## 2026-12-26 14:10 — Members of IPlatformServices / DesktopPlatformServices
+- **Decision:** task 1.4 names the files but not the interface members. IPlatformServices gets a
+  minimal, documented member set that covers exactly the platform boundary from design.md Decision 2
+  ("IInputSource, IPlatformServices and SaveService isolate the only code that will change for
+  Windows/Android"): `PlatformName` (diagnostics/save naming), `SaveDataDirectory` (SaveService,
+  task 6.4, MUST replace direct `Application.persistentDataPath` use), `Vibrate(seconds)` (Android
+  phase haptics; no-op on desktop because gamepad rumble lives in the Input System source),
+  `SetFullscreen(bool)` (display mode) and `QuitApplication()` (clean app quit; the pause menu's
+  "Quit The Game" returns to the Menu scene per game-shell-and-flow spec, not app quit).
+  DesktopPlatformServices is a plain class (headless-constructible for the self-test) and is the
+  only place outside nothing else — all Unity platform APIs (`Application.platform`,
+  `Application.persistentDataPath`, `Screen.fullScreenMode`, `Application.Quit`) stay inside
+  `Scripts/Platform/`, satisfying the task acceptance "no platform API appears outside Platform/".
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 1.4; design.md Decisions §2;
+  specs/build-and-release/spec.md "Platform boundary".
+- **Task:** 1.4
+
+## 2026-12-26 14:10 — GameFlow shape and scene names
+- **Decision:** `GameFlow` is a static class in `Scripts/Core/` (design.md Decision 2 folder list)
+  exposing the three scene-name constants `BootSceneName = "Boot"`, `MenuSceneName = "Menu"`,
+  `RaceSceneName = "Race"` (matching `Scenes/Boot.unity|Menu.unity|Race.unity` from design.md and
+  the build-and-release spec's "Boot, Menu and Race scenes") plus `LoadRace()`/`LoadMenu()` via
+  `SceneManager.LoadScene`. No `LoadBoot()`: the player starts in the Boot scene (AppImage entry)
+  and the task only lists LoadRace/LoadMenu; the BootSceneName constant serves SceneBuilder
+  (task 6.1) and EditorBuildSettings. Constants are the single source of truth so scene names
+  cannot drift between GameFlow, SceneBuilder and build settings.
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 1.4; design.md Decisions §2;
+  specs/game-shell-and-flow/spec.md "Scene flow and state cleanup"; specs/build-and-release/spec.md.
+- **Task:** 1.4
+
+## 2026-12-26 14:10 — WR64 quit returns to title screen, our spec returns to Menu
+- **Decision:** WR64's pause-menu "Quit The Game" returns to the title screen (manual, Time
+  Trials section); game-shell-and-flow/spec.md requires the Menu scene to load and the in-progress
+  championship circuit to be abandoned. The spec is binding: GameFlow.LoadMenu() loads the Menu
+  scene and race/circuit state is discarded with the unloaded Race scene (RaceManager/
+  ChampionshipCircuit, tasks 2.4/6.4). Noted now so task 6.1/6.4 does not "restore" WR64 title
+  behaviour.
+- **Source:** design/research-log.md entry 1.4 (finding 2); specs/game-shell-and-flow/spec.md
+  "Scene flow and state cleanup".
+- **Task:** 1.4 (applies to 6.1/6.4)

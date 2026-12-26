@@ -30,6 +30,10 @@ public static class WaveRace86SelfTest
         Check("MaxSpeed == 26 m/s", Mathf.Approximately(Constants.MaxSpeed, 26f));
         CheckPointsTable();
 
+        // Task 1.4: scene-flow names and the platform boundary.
+        CheckGameFlow();
+        CheckPlatformServices();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -55,6 +59,28 @@ public static class WaveRace86SelfTest
         Check("PointsForPosition(4) == 1", Constants.PointsForPosition(4) == 1);
         Check("PointsForPosition(5) == 0 (retire)", Constants.PointsForPosition(5) == 0);
         Check("PointsForPosition(0) == 0 (invalid)", Constants.PointsForPosition(0) == 0);
+    }
+
+    private static void CheckGameFlow()
+    {
+        // Scene names are binding from specs/game-shell-and-flow/spec.md and
+        // design.md Decision 2 (Scenes/Boot.unity, Menu.unity, Race.unity).
+        Check("GameFlow.BootSceneName == \"Boot\"", GameFlow.BootSceneName == "Boot");
+        Check("GameFlow.MenuSceneName == \"Menu\"", GameFlow.MenuSceneName == "Menu");
+        Check("GameFlow.RaceSceneName == \"Race\"", GameFlow.RaceSceneName == "Race");
+    }
+
+    private static void CheckPlatformServices()
+    {
+        // Platform boundary: DesktopPlatformServices implements IPlatformServices
+        // and its pure members work headlessly. Side-effecting members
+        // (Vibrate, SetFullscreen, QuitApplication) are not invoked in batch mode.
+        Check("DesktopPlatformServices implements IPlatformServices",
+            typeof(IPlatformServices).IsAssignableFrom(typeof(DesktopPlatformServices)));
+
+        IPlatformServices services = new DesktopPlatformServices();
+        Check("PlatformName is non-empty", !string.IsNullOrEmpty(services.PlatformName));
+        Check("SaveDataDirectory is non-empty", !string.IsNullOrEmpty(services.SaveDataDirectory));
     }
 
     private static void Check(string description, bool condition)
