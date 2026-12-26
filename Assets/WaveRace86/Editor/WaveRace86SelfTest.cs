@@ -2051,10 +2051,10 @@ public static class WaveRace86SelfTest
         }
         for (int i = 0; i < a.LandPolygons.Count; i++)
         {
-            if (a.LandPolygons[i].Count != b.LandPolygons[i].Count) return false;
-            for (int j = 0; j < a.LandPolygons[i].Count; j++)
+            if (a.LandPolygons[i].Points.Count != b.LandPolygons[i].Points.Count) return false;
+            for (int j = 0; j < a.LandPolygons[i].Points.Count; j++)
             {
-                if (a.LandPolygons[i][j] != b.LandPolygons[i][j]) return false;
+                if (a.LandPolygons[i].Points[j] != b.LandPolygons[i].Points[j]) return false;
             }
         }
         for (int i = 0; i < a.Obstacles.Count; i++)
@@ -2126,11 +2126,11 @@ public static class WaveRace86SelfTest
         }
         for (int i = 0; i < src.LandPolygons.Count; i++)
         {
-            if (src.LandPolygons[i].Count != dst.LandPolygons[i].Count) return false;
-            for (int j = 0; j < src.LandPolygons[i].Count; j++)
+            if (src.LandPolygons[i].Points.Count != dst.LandPolygons[i].Points.Count) return false;
+            for (int j = 0; j < src.LandPolygons[i].Points.Count; j++)
             {
-                if (dst.LandPolygons[i][j].x != -src.LandPolygons[i][j].x ||
-                    dst.LandPolygons[i][j].y != src.LandPolygons[i][j].y)
+                if (dst.LandPolygons[i].Points[j].x != -src.LandPolygons[i].Points[j].x ||
+                    dst.LandPolygons[i].Points[j].y != src.LandPolygons[i].Points[j].y)
                 {
                     return false;
                 }
@@ -2212,10 +2212,10 @@ public static class WaveRace86SelfTest
         if (src.LandPolygons.Count != dst.LandPolygons.Count) return false;
         for (int i = 0; i < src.LandPolygons.Count; i++)
         {
-            if (src.LandPolygons[i].Count != dst.LandPolygons[i].Count) return false;
-            for (int j = 0; j < src.LandPolygons[i].Count; j++)
+            if (src.LandPolygons[i].Points.Count != dst.LandPolygons[i].Points.Count) return false;
+            for (int j = 0; j < src.LandPolygons[i].Points.Count; j++)
             {
-                if (src.LandPolygons[i][j] != dst.LandPolygons[i][j]) return false;
+                if (src.LandPolygons[i].Points[j] != dst.LandPolygons[i].Points[j]) return false;
             }
         }
         if (src.Obstacles.Count != dst.Obstacles.Count) return false;
@@ -2257,6 +2257,46 @@ public static class WaveRace86SelfTest
         CourseLibrary.ClearCache();
         IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
         Check("CourseLibrary loads all 9 course assets", courses.Count == 9);
+
+        // Gate fix (g4): land polygons must survive the asset YAML round-trip.
+        // Unity 6000.3.31f1 silently drops List<List<Vector2>> fields — the old
+        // LandPolygons shape — so every land rule below ran against empty lists
+        // and the 9 assets shipped with zero land. LandPolygons is now a
+        // List<LandPolygon> wrapper; these checks run on the assets as loaded
+        // from disk and fail if the serializer ever drops the field again.
+        // design/course-layouts.md gives every course a "Land:" description and
+        // the spec requires islands for the open dolphin-park area.
+        int landPolygons = 0;
+        bool everyCourseHasLand = courses.Count == 9;
+        CourseDefinition dolphinPark = null;
+        foreach (CourseDefinition course in courses)
+        {
+            if (course == null)
+            {
+                everyCourseHasLand = false;
+                continue;
+            }
+            if (course.LandPolygons.Count == 0)
+            {
+                everyCourseHasLand = false;
+            }
+            foreach (LandPolygon poly in course.LandPolygons)
+            {
+                if (poly == null || poly.Points.Count < 3)
+                {
+                    everyCourseHasLand = false;
+                }
+            }
+            landPolygons += course.LandPolygons.Count;
+            if (course.CourseId == "dolphin-park")
+            {
+                dolphinPark = course;
+            }
+        }
+        Check("All 9 assets on disk carry land polygons (YAML round-trip)", everyCourseHasLand);
+        Check("Land polygons total ≥ 20 across the 9 assets", landPolygons >= 20);
+        Check("dolphin-park carries ≥ 2 land polygons (islands, spec 'Open practice and stunt area')",
+              dolphinPark != null && dolphinPark.LandPolygons.Count >= 2);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (CourseDefinition course in courses)
@@ -2508,7 +2548,9 @@ public static class WaveRace86SelfTest
         copy.Waypoints = new List<Vector2>(source.Waypoints);
         copy.Buoys = new List<CourseBuoy>(source.Buoys);
         copy.BoundaryPolygon = new List<Vector2>(source.BoundaryPolygon);
-        copy.LandPolygons = source.LandPolygons.Select(l => new List<Vector2>(l)).ToList();
+        copy.LandPolygons = source.LandPolygons
+            .Select(l => new LandPolygon { Points = new List<Vector2>(l.Points) })
+            .ToList();
         copy.Obstacles = new List<CourseObstacle>(source.Obstacles);
         copy.WavePreset = source.WavePreset;
         copy.WaveOrigin = source.WaveOrigin;

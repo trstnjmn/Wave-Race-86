@@ -728,3 +728,29 @@ itself instead of asking the user. Format per entry:
   orientations × 2 difficulties × 8 courses = 64 checks plus the open Dolphin Park
   area"); specs/courses-and-water/spec.md "Validator covers both" scenario.
 - **Task:** 4.7
+
+## Gate fix (g4) — LandPolygons serialization + hard land rule in the validator
+- **Timestamp:** 2026-12-26
+- **Question:** The g4 gate review found all 9 course assets ship with zero land
+  polygons: Unity 6000.3.31f1 silently drops `List<List<Vector2>>` fields during YAML
+  serialization, so `CourseDefinition.LandPolygons` never persisted and the validator /
+  self-test land rules iterated empty lists. The suggested fix wraps each polygon in a
+  `[Serializable] LandPolygon` class (probe-verified shape) and regenerates the assets.
+  Should the validator also hard-fail a course that carries no land polygons?
+- **Decision:** Yes. `LandPolygons` is now `List<LandPolygon>` (`Points` per polygon);
+  `CourseValidator` rejects any course — lap or open area — with zero land polygons or a
+  land polygon of < 3 points, so a future serialization loss fails the gate loudly
+  instead of silently validating boundary-only water. The self-test additionally asserts
+  on the assets as loaded from disk: all 9 carry land polygons (total ≥ 20) and
+  dolphin-park carries ≥ 2 (spec "Open practice and stunt area": islands and piers).
+  The regenerated asset diff is purely additive (LandPolygons block only — 230
+  insertions, 0 deletions): waypoints/buoys/obstacles are byte-identical because the
+  authoring sampler already avoided the in-memory land polygons. Per-course polygon
+  counts match the AddLand calls: coral-bay 2, amber-bay 2, mirror-lake 4,
+  fortress-reef 4, harbor-blue 4, neon-city 4, frost-coast 4, palm-atoll 5,
+  dolphin-park 3 (32 total).
+- **Source:** g4 gate finding 1 and its probe evidence (nested-key=False,
+  flat-key=True, wrapped-key=True on Unity 6000.3.31f1); design/course-layouts.md
+  per-course "Land:" lines; specs/courses-and-water/spec.md "Open practice and stunt
+  area" (islands) and "Course orientation variants" (mirroring MUST flip land).
+- **Task:** 4.1–4.7 gate fix

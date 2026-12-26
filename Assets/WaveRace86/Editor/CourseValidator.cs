@@ -167,9 +167,25 @@ public static class CourseValidator
         // (750×750 m water extent, course-layouts.md).
         CheckExtent(id, course.Waypoints);
         CheckExtent(id, course.BoundaryPolygon);
-        foreach (List<Vector2> land in course.LandPolygons)
+
+        // Land polygons (g4 gate fix): every course carries its authored land
+        // (design/course-layouts.md "Land:" per course; the spec requires
+        // islands for the open dolphin-park area). A course with no land
+        // polygons means the asset lost them — e.g. to the Unity serializer
+        // dropping List<List<Vector2>> — so the gate rejects it instead of
+        // silently validating boundary-only water.
+        if (course.LandPolygons.Count == 0)
         {
-            CheckExtent(id, land);
+            throw new Exception($"Course '{id}': no land polygons — every course carries " +
+                                "its design/course-layouts.md land (run CourseAuthoring.GenerateAll).");
+        }
+        foreach (LandPolygon land in course.LandPolygons)
+        {
+            if (land == null || land.Points == null || land.Points.Count < 3)
+            {
+                throw new Exception($"Course '{id}': land polygon needs ≥ 3 points.");
+            }
+            CheckExtent(id, land.Points);
         }
         foreach (CourseBuoy buoy in course.Buoys)
         {
@@ -290,28 +306,24 @@ public static class CourseValidator
         RequireInside(id, course.StartGatePosition, "gate", course.BoundaryPolygon);
 
         // Land polygons never cover the racing line.
-        foreach (List<Vector2> land in course.LandPolygons)
+        foreach (LandPolygon land in course.LandPolygons)
         {
-            if (land.Count < 3)
-            {
-                throw new Exception($"Course '{id}': land polygon needs ≥ 3 points.");
-            }
             foreach (Vector2 wp in course.Waypoints)
             {
-                if (PointInPolygon(wp, land))
+                if (PointInPolygon(wp, land.Points))
                 {
                     throw new Exception($"Course '{id}': waypoint at ({wp.x:F0}, {wp.y:F0}) is inside a land polygon.");
                 }
             }
             foreach (CourseBuoy buoy in course.Buoys)
             {
-                if (PointInPolygon(buoy.Position, land))
+                if (PointInPolygon(buoy.Position, land.Points))
                 {
                     throw new Exception($"Course '{id}': buoy at ({buoy.Position.x:F0}, {buoy.Position.y:F0}) " +
                                         "is inside a land polygon.");
                 }
             }
-            if (PointInPolygon(course.StartGatePosition, land))
+            if (PointInPolygon(course.StartGatePosition, land.Points))
             {
                 throw new Exception($"Course '{id}': start gate is inside a land polygon.");
             }

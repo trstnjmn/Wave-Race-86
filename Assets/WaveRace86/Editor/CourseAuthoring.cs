@@ -180,7 +180,7 @@ public static class CourseAuthoring
 
     private static void AddLand(CourseDefinition course, params Vector2[] polygon)
     {
-        course.LandPolygons.Add(P(polygon));
+        course.LandPolygons.Add(new LandPolygon { Points = P(polygon) });
     }
 
     private static void AddZone(CourseDefinition course, WaveZoneKind kind, string label,
@@ -351,7 +351,7 @@ public static class CourseAuthoring
     /// so the placed count may exceed <paramref name="targetCount"/>.
     /// </summary>
     private static List<CourseBuoy> SampleBuoys(List<Vector2> wp, List<CourseObstacle> obstacles,
-        List<Vector2> boundary, List<List<Vector2>> land, int targetCount, int extraCandidates)
+        List<Vector2> boundary, List<LandPolygon> land, int targetCount, int extraCandidates)
     {
         int n = wp.Count;
         var result = new List<CourseBuoy>();
@@ -391,9 +391,10 @@ public static class CourseAuthoring
                     continue;
                 }
                 bool nearLand = false;
-                foreach (List<Vector2> landPoly in land)
+                foreach (LandPolygon landPoly in land)
                 {
-                    if (PointInPolygon(pos, landPoly) || DistToPolygon(pos, landPoly) < LandMargin)
+                    if (PointInPolygon(pos, landPoly.Points) ||
+                        DistToPolygon(pos, landPoly.Points) < LandMargin)
                     {
                         nearLand = true;
                         break;
@@ -595,9 +596,9 @@ public static class CourseAuthoring
         {
             return false;
         }
-        foreach (List<Vector2> land in course.LandPolygons)
+        foreach (LandPolygon land in course.LandPolygons)
         {
-            if (PointInPolygon(spot, land) || DistToPolygon(spot, land) < HardClusterLandMin)
+            if (PointInPolygon(spot, land.Points) || DistToPolygon(spot, land.Points) < HardClusterLandMin)
             {
                 return false;
             }

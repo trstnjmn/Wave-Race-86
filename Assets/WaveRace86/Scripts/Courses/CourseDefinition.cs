@@ -117,6 +117,21 @@ namespace WaveRace86
     }
 
     /// <summary>
+    /// One closed 2D land polygon (island, sandbar, pier, dock, ice). Unity
+    /// 6000.3.31f1's YAML serializer silently drops <c>List&lt;List&lt;Vector2&gt;&gt;</c>
+    /// fields (g4 gate probe: nested keys are not persisted while flat
+    /// List&lt;Vector2&gt; and List&lt;[Serializable] wrapper&gt; keys are), so each
+    /// polygon is wrapped in this [Serializable] class — the shape the probe
+    /// verified to round-trip through the asset YAML.
+    /// </summary>
+    [Serializable]
+    public class LandPolygon
+    {
+        /// <summary>Closed polygon in the map plane (X east, Z north); ≥ 3 points.</summary>
+        public List<Vector2> Points = new List<Vector2>();
+    }
+
+    /// <summary>
     /// A wave-zone polygon: everything inside gets <see cref="AmplitudeScale"/>
     /// applied to the shared wave parameters (design/course-layouts.md).
     /// </summary>
@@ -208,8 +223,10 @@ namespace WaveRace86
         public List<Vector2> BoundaryPolygon = new List<Vector2>();
 
         [Tooltip("Closed 2D land polygons (islands, sandbars, piers, docks, ice). " +
-                  "Everything inside is collidable land; water = boundary minus land.")]
-        public List<List<Vector2>> LandPolygons = new List<List<Vector2>>();
+                  "Everything inside is collidable land; water = boundary minus land. " +
+                  "Wrapped in LandPolygon because Unity 6000.3.31f1 silently drops " +
+                  "List<List<Vector2>> fields during YAML serialization (g4 gate fix).")]
+        public List<LandPolygon> LandPolygons = new List<LandPolygon>();
 
         [Tooltip("Obstacle placements (rocks, mines, ice blocks, crates). Never inside " +
                   "the safety radius of a buoy or waypoint (validator-enforced).")]
@@ -386,10 +403,12 @@ namespace WaveRace86
             copy.Waypoints = new List<Vector2>(Waypoints);
             copy.Buoys = new List<CourseBuoy>(Buoys);
             copy.BoundaryPolygon = new List<Vector2>(BoundaryPolygon);
-            copy.LandPolygons = new List<List<Vector2>>(LandPolygons.Count);
-            foreach (List<Vector2> land in LandPolygons)
+            copy.LandPolygons = new List<LandPolygon>(LandPolygons.Count);
+            foreach (LandPolygon land in LandPolygons)
             {
-                copy.LandPolygons.Add(new List<Vector2>(land));
+                LandPolygon landCopy = new LandPolygon();
+                landCopy.Points = new List<Vector2>(land.Points);
+                copy.LandPolygons.Add(landCopy);
             }
             copy.Obstacles = new List<CourseObstacle>(Obstacles);
             copy.WavePreset = WavePreset;
@@ -433,11 +452,11 @@ namespace WaveRace86
             {
                 copy.BoundaryPolygon[i] = new Vector2(-copy.BoundaryPolygon[i].x, copy.BoundaryPolygon[i].y);
             }
-            foreach (List<Vector2> land in copy.LandPolygons)
+            foreach (LandPolygon land in copy.LandPolygons)
             {
-                for (int i = 0; i < land.Count; i++)
+                for (int i = 0; i < land.Points.Count; i++)
                 {
-                    land[i] = new Vector2(-land[i].x, land[i].y);
+                    land.Points[i] = new Vector2(-land.Points[i].x, land.Points[i].y);
                 }
             }
             for (int i = 0; i < copy.Obstacles.Count; i++)
