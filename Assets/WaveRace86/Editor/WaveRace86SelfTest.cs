@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -67,6 +68,12 @@ public static class WaveRace86SelfTest
         // control) and watercraft tuning (three axes, NORMAL/CUSTOM, CUSTOM
         // persists through the SaveServiceStub seam).
         CheckRidersAndTuning();
+
+        // Task 4.2: course validation gate — the nine generated assets pass the
+        // buoy passage-lane and closed-boundary rules, and broken variants
+        // (obstacle in a lane, obstacle inside the safety radius, self-
+        // intersecting boundary, zero-length boundary edge) are rejected.
+        CheckCourseValidator();
 
         if (s_failures > 0)
         {
@@ -1540,6 +1547,184 @@ public static class WaveRace86SelfTest
         public bool Cancel { get; set; }
         public bool NextTab { get; set; }
         public bool PrevTab { get; set; }
+    }
+
+    // ---------- task 4.2: course validation gate ----------
+
+    // Acceptance: every generated course asset passes CourseValidator (safety
+    // radius, buoy passage lanes, closed Course Out boundary, structure).
+    // Rejection: broken copies of coral-bay — the course authored without
+    // obstacles, so obstacle/boundary rules are the only thing under test.
+    private static void CheckCourseValidator()
+    {
+        CourseLibrary.ClearCache();
+        IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
+        Check("CourseLibrary loads all 9 course assets", courses.Count == 9);
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (CourseDefinition course in courses)
+        {
+            string id = course != null ? course.CourseId : "<null>";
+            try
+            {
+                CourseValidator.ValidateForSelfTest(course, seen);
+                Check($"Course '{id}' passes CourseValidator", true);
+            }
+            catch (Exception e)
+            {
+                Fail($"Course '{id}' passes CourseValidator — {e.Message}");
+            }
+        }
+
+        CourseDefinition baseCourse = null;
+        foreach (CourseDefinition course in courses)
+        {
+            if (course != null && course.CourseId == "coral-bay")
+            {
+                baseCourse = course;
+            }
+        }
+        if (baseCourse == null)
+        {
+            Fail("coral-bay asset missing — cannot build validator rejection fixtures");
+            return;
+        }
+
+        // (a) an obstacle sitting on a buoy's passage lane is rejected. The lane
+        // axis passes through the buoy's projection on its nearest center-line
+        // leg; an obstacle there is far from every buoy (buoys sit 12 m off the
+        // line) so only the lane rule can fire.
+        CourseBuoy probe = baseCourse.Buoys[0];
+        Vector2 laneAxis = ClosestCenterLinePoint(probe.Position, baseCourse.Waypoints);
+        Check("lane fixture: probe point ≥ 8 m from every waypoint and buoy",
+              MinDistance(laneAxis, baseCourse.Waypoints) >= 8f &&
+              MinDistance(laneAxis, baseCourse.Buoys) >= 8f);
+        CourseDefinition inLane = CopyCourse(baseCourse);
+        inLane.Obstacles.Add(new CourseObstacle
+        {
+            Kind = ObstacleKind.Rock,
+            Position = laneAxis,
+            Radius = 2.5f,
+        });
+        CheckCourseRejected("obstacle inside a buoy passage lane", inLane, "overlaps the passage lane");
+
+        // (b) an obstacle inside the 6 m safety radius of a buoy is rejected
+        // (radius check runs before the lane check).
+        CourseDefinition tooClose = CopyCourse(baseCourse);
+        tooClose.Obstacles.Add(new CourseObstacle
+        {
+            Kind = ObstacleKind.Mine,
+            Position = probe.Position + new Vector2(3f, 0f),
+            Radius = 2f,
+        });
+        CheckCourseRejected("obstacle inside the buoy safety radius", tooClose, "safety radius");
+
+        // (c) a self-intersecting boundary is rejected. This bowtie has a
+        // non-zero enclosed area (600 m²), so the intersection rule — not the
+        // area rule — is what fires.
+        CourseDefinition bowtie = CopyCourse(baseCourse);
+        bowtie.BoundaryPolygon = new List<Vector2>
+        {
+            new Vector2(0f, 0f),
+            new Vector2(100f, 90f),
+            new Vector2(120f, 0f),
+            new Vector2(0f, 100f),
+        };
+        CheckCourseRejected("self-intersecting boundary polygon", bowtie, "intersect");
+
+        // (d) a boundary with a zero-length edge is rejected.
+        CourseDefinition degenerate = CopyCourse(baseCourse);
+        degenerate.BoundaryPolygon.Insert(2, degenerate.BoundaryPolygon[2]);
+        CheckCourseRejected("boundary polygon with a zero-length edge", degenerate, "zero-length edge");
+    }
+
+    // Runs the validator on a broken course and asserts the expected rule fires.
+    private static void CheckCourseRejected(string description, CourseDefinition broken,
+                                            string expectedFragment)
+    {
+        try
+        {
+            CourseValidator.ValidateForSelfTest(broken, new HashSet<string>(StringComparer.Ordinal));
+            Fail($"{description} — validator accepted the broken course");
+        }
+        catch (Exception e)
+        {
+            bool ok = e.Message.Contains(expectedFragment);
+            if (!ok)
+            {
+                Debug.LogError($"WaveRace86SelfTest: {description} threw an unexpected message: {e.Message}");
+            }
+            Check($"{description} rejected ({expectedFragment})", ok);
+        }
+    }
+
+    // Deep copy of a course asset so fixtures never touch the loaded instance.
+    private static CourseDefinition CopyCourse(CourseDefinition source)
+    {
+        CourseDefinition copy = ScriptableObject.CreateInstance<CourseDefinition>();
+        copy.CourseId = source.CourseId;
+        copy.DisplayName = source.DisplayName;
+        copy.IsLapCourse = source.IsLapCourse;
+        copy.Waypoints = new List<Vector2>(source.Waypoints);
+        copy.Buoys = new List<CourseBuoy>(source.Buoys);
+        copy.BoundaryPolygon = new List<Vector2>(source.BoundaryPolygon);
+        copy.LandPolygons = source.LandPolygons.Select(l => new List<Vector2>(l)).ToList();
+        copy.Obstacles = new List<CourseObstacle>(source.Obstacles);
+        copy.WavePreset = source.WavePreset;
+        copy.WaveOrigin = source.WaveOrigin;
+        copy.WindDirection = source.WindDirection;
+        copy.WaveZones = source.WaveZones
+            .Select(z => { z.Polygon = new List<Vector2>(z.Polygon); return z; })
+            .ToList();
+        copy.StartGatePosition = source.StartGatePosition;
+        copy.StartGateDirection = source.StartGateDirection;
+        copy.BestLapSeconds = source.BestLapSeconds;
+        copy.Environment = source.Environment;
+        return copy;
+    }
+
+    // Closest point of the closed center-line loop to p (same projection as
+    // CourseValidator.GetBuoyLane).
+    private static Vector2 ClosestCenterLinePoint(Vector2 p, List<Vector2> waypoints)
+    {
+        Vector2 best = waypoints[0];
+        float bestSqr = float.MaxValue;
+        int n = waypoints.Count;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = waypoints[i];
+            Vector2 b = waypoints[(i + 1) % n];
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+            Vector2 closest = a + ab * t;
+            float sqr = (p - closest).sqrMagnitude;
+            if (sqr < bestSqr)
+            {
+                bestSqr = sqr;
+                best = closest;
+            }
+        }
+        return best;
+    }
+
+    private static float MinDistance(Vector2 p, List<Vector2> points)
+    {
+        float min = float.MaxValue;
+        foreach (Vector2 q in points)
+        {
+            min = Mathf.Min(min, Vector2.Distance(p, q));
+        }
+        return min;
+    }
+
+    private static float MinDistance(Vector2 p, List<CourseBuoy> buoys)
+    {
+        float min = float.MaxValue;
+        foreach (CourseBuoy b in buoys)
+        {
+            min = Mathf.Min(min, Vector2.Distance(p, b.Position));
+        }
+        return min;
     }
 
     private static void Check(string description, bool condition)

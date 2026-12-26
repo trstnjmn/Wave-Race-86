@@ -310,3 +310,28 @@ Rules:
 - **Applied:** CourseAuthoring generates the 8 lap courses + open dolphin-park with alternating
   red/yellow buoy sequences per design/course-layouts.md; research adds no new constraints —
   specs and layout docs were already definitive.
+
+## 4.2 — Buoy passage lanes and the Course Out boundary
+- **Queries:** "Wave Race 64 route buoy pass right red yellow buoy rules course out boundary
+  perimeter"; "Wave Race 64 course out boundary \"course out\" penalty leave course perimeter buoy
+  obstacles rocks"
+- **Sources:** https://nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://en.wikipedia.org/wiki/Wave_Race_64,
+  https://games.davenportz.com/nintendo/n64/Wave-Race-64.php (course guide)
+- **Findings:**
+  1. Manual "Course Out": "If you go outside the pink buoys that surround the course perimeter, the
+     Course Out counter will begin. Unless you return to the course within five counts, you will be
+     retired." — the boundary polygon is the pink-buoy perimeter and it must actually enclose the
+     course water, which backs a closed-boundary (simple, area-enclosing polygon) validator check.
+  2. Manual "Route Buoy" + Wikipedia: red buoys must be passed on the right, yellow on the left;
+     the buoys mark the race course, i.e. the passage lanes the rider weaves through. An obstacle
+     placed inside a lane would block the marked passage — backs the spec rule "obstacles MUST NOT
+     overlap the buoy passage lanes".
+  3. Davenport course guide: Hard/Expert modes add obstacles on the same course shape and open
+     shortcut lines after buoy pairs — difficulty changes the line/obstacle count, not the lane
+     semantics (relevant to task 4.6, not a new 4.2 constraint).
+- **Applied:** CourseValidator gains (a) a buoy passage-lane check — each buoy marks a lane corridor
+  along the centre-line at its position, obstacles must not overlap it — and (b) a closed-boundary
+  check — the boundary polygon must be a simple closed loop enclosing a real water region. The 6 m
+  obstacle safety radius from 4.1 stays the binding point-radius rule (4.1 addendum). No spec
+  conflict; lane geometry constants are logged in design/assumptions-log.md.

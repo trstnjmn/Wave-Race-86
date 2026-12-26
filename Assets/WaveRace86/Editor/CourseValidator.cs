@@ -6,8 +6,11 @@
 // Normal/Hard/Expert circuit composition. Any failure throws an Exception so
 // Unity batch mode exits non-zero (same convention as WaveRace86SelfTest).
 //
-// Task 4.2 extends this validator with buoy-lane checks and self-test cases;
-// task 4.6 extends it to Normal/Hard variants in all 4 orientations (64 checks).
+// Task 4.2 adds the buoy passage-lane check (obstacles must not overlap the
+// lane corridor a buoy marks), the closed-boundary check (the Course Out
+// perimeter must be a simple loop enclosing a real water region) and the
+// matching WaveRace86SelfTest cases; task 4.6 extends it to Normal/Hard
+// variants in all 4 orientations (64 checks).
 
 using System;
 using System.Collections.Generic;
@@ -45,6 +48,14 @@ public static class CourseValidator
     private const float GateAngleToleranceDeg = 20f;
     private const float Tolerance = 0.01f;
 
+    // Buoy passage lane (task 4.2, design/assumptions-log.md): the lane a buoy marks is the
+    // corridor along the center-line at the buoy's position — its closest point on the nearest
+    // leg, extended ±BuoyLaneExtent along that leg, with half-width BuoyLaneHalfWidth. An
+    // obstacle overlaps the lane when its disc comes within BuoyLaneHalfWidth of the lane axis.
+    private const float BuoyLaneExtent = 20f;       // metres along the leg either side of the buoy
+    private const float BuoyLaneHalfWidth = 5f;     // metres; 10 m-wide lane ≈ three jetski widths
+    private const float MinBoundaryArea = 1f;       // m²; the Course Out perimeter must enclose real water
+
     /// <summary>Unity batch-mode entry point. Throws on the first failure.</summary>
     public static void Run()
     {
@@ -78,6 +89,17 @@ public static class CourseValidator
 
         Debug.Log($"[CourseValidator] all {all.Count} courses valid " +
                   $"(8 lap courses + {OpenAreaId} open area).");
+    }
+
+    /// <summary>
+    /// Test entry point for WaveRace86SelfTest (task 4.2): validates one
+    /// CourseDefinition with the same rules the asset gate uses and throws on
+    /// the first violation. `seen` tracks duplicate ids across calls, exactly
+    /// like <see cref="Run"/>.
+    /// </summary>
+    public static void ValidateForSelfTest(CourseDefinition course, HashSet<string> seen)
+    {
+        ValidateCourse(course, seen);
     }
 
     /// <summary>Regenerates all 9 assets when any of them is missing.</summary>
@@ -141,10 +163,8 @@ public static class CourseValidator
         CheckPoint(id, course.WaveOrigin);
 
         // Shared checks: boundary polygon, wave zones, wind, wave origin, best lap.
-        if (course.BoundaryPolygon.Count < 3)
-        {
-            throw new Exception($"Course '{id}': boundary polygon needs ≥ 3 points.");
-        }
+        // The Course Out perimeter must be a simple closed loop (task 4.2).
+        CheckClosedBoundary(id, course.BoundaryPolygon);
         foreach (WaveZone zone in course.WaveZones)
         {
             if (zone.Polygon == null || zone.Polygon.Count < 3)
@@ -269,29 +289,98 @@ public static class CourseValidator
         // Obstacle safety radius (spec "Obstacle placement validation").
         foreach (CourseObstacle obstacle in course.Obstacles)
         {
-            foreach (Vector2 wp in course.Waypoints)
-            {
-                if (Vector2.Distance(obstacle.Position, wp) < ObstacleSafetyRadius)
-                {
-                    throw new Exception($"Course '{id}': obstacle at ({obstacle.Position.x:F0}, " +
-                                        $"{obstacle.Position.y:F0}) is inside the {ObstacleSafetyRadius} m " +
-                                        "safety radius of a waypoint.");
-                }
-            }
-            foreach (CourseBuoy buoy in course.Buoys)
-            {
-                if (Vector2.Distance(obstacle.Position, buoy.Position) < ObstacleSafetyRadius)
-                {
-                    throw new Exception($"Course '{id}': obstacle at ({obstacle.Position.x:F0}, " +
-                                        $"{obstacle.Position.y:F0}) is inside the {ObstacleSafetyRadius} m " +
-                                        "safety radius of a buoy.");
-                }
-            }
+            CheckObstacleSafetyRadius(id, obstacle, course);
+        }
+
+        // Buoy passage lanes (spec "Boundary buoys and obstacles": obstacles must not
+        // overlap the lanes the buoys mark). Each buoy marks the center-line corridor at
+        // its position; see design/assumptions-log.md for the geometry.
+        foreach (CourseBuoy buoy in course.Buoys)
+        {
+            CheckBuoyLane(id, buoy, course);
         }
 
         Debug.Log($"[CourseValidator] {id}: OK ({course.Waypoints.Count} waypoints, {course.Buoys.Count} buoys, " +
                   $"{course.LandPolygons.Count} land polygons, {course.Obstacles.Count} obstacles, " +
                   $"{course.WaveZones.Count} wave zones, center line {course.CenterLineLength():F0} m)");
+    }
+
+    // ---------- obstacle rules (task 4.1 radius, task 4.2 lane) ----------
+
+    // The obstacle disc must stay outside the 6 m safety radius of every waypoint and buoy.
+    private static void CheckObstacleSafetyRadius(string id, CourseObstacle obstacle, CourseDefinition course)
+    {
+        foreach (Vector2 wp in course.Waypoints)
+        {
+            if (Vector2.Distance(obstacle.Position, wp) < ObstacleSafetyRadius)
+            {
+                throw new Exception($"Course '{id}': obstacle at ({obstacle.Position.x:F0}, " +
+                                    $"{obstacle.Position.y:F0}) is inside the {ObstacleSafetyRadius} m " +
+                                    "safety radius of a waypoint.");
+            }
+        }
+        foreach (CourseBuoy buoy in course.Buoys)
+        {
+            if (Vector2.Distance(obstacle.Position, buoy.Position) < ObstacleSafetyRadius)
+            {
+                throw new Exception($"Course '{id}': obstacle at ({obstacle.Position.x:F0}, " +
+                                    $"{obstacle.Position.y:F0}) is inside the {ObstacleSafetyRadius} m " +
+                                    "safety radius of a buoy.");
+            }
+        }
+    }
+
+    // The lane a buoy marks runs along its nearest center-line leg, extended
+    // ±BuoyLaneExtent around the buoy's projection; the obstacle disc must not come
+    // within BuoyLaneHalfWidth of that lane axis.
+    private static void CheckBuoyLane(string id, CourseBuoy buoy, CourseDefinition course)
+    {
+        Vector2 laneStart, laneEnd;
+        GetBuoyLane(buoy, course.Waypoints, out laneStart, out laneEnd);
+        foreach (CourseObstacle obstacle in course.Obstacles)
+        {
+            float dist = DistPointSeg(obstacle.Position, laneStart, laneEnd);
+            if (dist < obstacle.Radius + BuoyLaneHalfWidth)
+            {
+                throw new Exception($"Course '{id}': obstacle at ({obstacle.Position.x:F0}, " +
+                                    $"{obstacle.Position.y:F0}) overlaps the passage lane of the buoy at " +
+                                    $"({buoy.Position.x:F0}, {buoy.Position.y:F0}) — lane clearance " +
+                                    $"{dist - obstacle.Radius:F2} m, required ≥ {BuoyLaneHalfWidth} m.");
+            }
+        }
+    }
+
+    // Closest point of the buoy on the center-line, then ±BuoyLaneExtent along that leg.
+    // The waypoint list is a lap loop: the last waypoint connects back to the first.
+    private static void GetBuoyLane(CourseBuoy buoy, List<Vector2> waypoints,
+                                    out Vector2 laneStart, out Vector2 laneEnd)
+    {
+        float bestSqr = float.MaxValue;
+        Vector2 bestClosest = waypoints[0];
+        Vector2 bestA = waypoints[0];
+        Vector2 bestB = waypoints[1];
+        int n = waypoints.Count;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = waypoints[i];
+            Vector2 b = waypoints[(i + 1) % n];
+            Vector2 ab = b - a;
+            float t = Vector2.Dot(buoy.Position - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f);
+            t = Mathf.Clamp01(t);
+            Vector2 closest = a + ab * t;
+            float sqr = (buoy.Position - closest).sqrMagnitude;
+            if (sqr < bestSqr)
+            {
+                bestSqr = sqr;
+                bestClosest = closest;
+                bestA = a;
+                bestB = b;
+            }
+        }
+
+        Vector2 dir = (bestB - bestA).normalized;
+        laneStart = bestClosest - dir * BuoyLaneExtent;
+        laneEnd = bestClosest + dir * BuoyLaneExtent;
     }
 
     // ---------- circuit composition (course-layouts.md, authoritative) ----------
@@ -359,6 +448,98 @@ public static class CourseValidator
             throw new Exception($"Course '{id}': {what} at ({p.x:F0}, {p.y:F0}) lies outside " +
                                 "the boundary polygon.");
         }
+    }
+
+    // The Course Out perimeter (boundary polygon) must be a simple closed loop
+    // (task 4.2; manual "Course Out": leaving the pink-buoy perimeter starts the
+    // Course Out counter). Checks: ≥ 3 points, no zero-length edges, no crossing
+    // or touch between non-adjacent edges, and a real enclosed water area.
+    // Collinear vertices are allowed (amber-bay has one) — only degeneracies fail.
+    private static void CheckClosedBoundary(string id, List<Vector2> polygon)
+    {
+        if (polygon == null || polygon.Count < 3)
+        {
+            throw new Exception($"Course '{id}': boundary polygon needs ≥ 3 points.");
+        }
+
+        int n = polygon.Count;
+        for (int i = 0; i < n; i++)
+        {
+            if (Vector2.Distance(polygon[i], polygon[(i + 1) % n]) < Tolerance)
+            {
+                throw new Exception($"Course '{id}': boundary polygon has a zero-length edge at " +
+                                    $"vertex {i} ({polygon[i].x:F0}, {polygon[i].y:F0}).");
+            }
+        }
+
+        // Shoelace area: the perimeter must enclose a real water region.
+        float area2 = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = polygon[i];
+            Vector2 b = polygon[(i + 1) % n];
+            area2 += a.x * b.y - b.x * a.y;
+        }
+        float area = Mathf.Abs(area2) * 0.5f;
+        if (area < MinBoundaryArea)
+        {
+            throw new Exception($"Course '{id}': boundary polygon encloses only {area:F2} m² — " +
+                                $"it must enclose a real water region (≥ {MinBoundaryArea} m²).");
+        }
+
+        // Non-adjacent edges must not cross or touch (simple polygon). Adjacent
+        // edges share a vertex by construction and are skipped.
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = i + 2; j < n; j++)
+            {
+                if (i == 0 && j == n - 1)
+                {
+                    continue; // first and last edge share vertex 0
+                }
+                if (SegmentsIntersect(polygon[i], polygon[(i + 1) % n],
+                                      polygon[j], polygon[(j + 1) % n]))
+                {
+                    throw new Exception($"Course '{id}': boundary polygon edges {i} and {j} " +
+                                        "intersect — the Course Out perimeter must be a simple loop.");
+                }
+            }
+        }
+    }
+
+    // Standard orientation-based segment intersection test (proper crossing plus
+    // collinear touch cases), mirroring the calibration in design/assumptions-log.md.
+    private static bool SegmentsIntersect(Vector2 p1, Vector2 q1, Vector2 p2, Vector2 q2)
+    {
+        int o1 = Orientation(p1, q1, p2);
+        int o2 = Orientation(p1, q1, q2);
+        int o3 = Orientation(p2, q2, p1);
+        int o4 = Orientation(p2, q2, q1);
+        if (o1 != o2 && o3 != o4)
+        {
+            return true; // proper crossing
+        }
+        if (o1 == 0 && OnSegment(p1, q1, p2)) return true;
+        if (o2 == 0 && OnSegment(p1, q1, q2)) return true;
+        if (o3 == 0 && OnSegment(p2, q2, p1)) return true;
+        if (o4 == 0 && OnSegment(p2, q2, q1)) return true;
+        return false;
+    }
+
+    private static int Orientation(Vector2 a, Vector2 b, Vector2 c)
+    {
+        float v = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if (v > 1e-6f) return 1;
+        if (v < -1e-6f) return -1;
+        return 0;
+    }
+
+    // True when p lies on segment ab; only called when p is collinear with a-b
+    // (orientation == 0), so the bounding-box test is sufficient.
+    private static bool OnSegment(Vector2 a, Vector2 b, Vector2 p)
+    {
+        return p.x >= Mathf.Min(a.x, b.x) - Tolerance && p.x <= Mathf.Max(a.x, b.x) + Tolerance &&
+               p.y >= Mathf.Min(a.y, b.y) - Tolerance && p.y <= Mathf.Max(a.y, b.y) + Tolerance;
     }
 
     private static bool PointInPolygon(Vector2 p, List<Vector2> poly)

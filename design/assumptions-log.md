@@ -568,3 +568,32 @@ itself instead of asking the user. Format per entry:
   `design/course-layouts.md` §3 (mirror-lake black square grid) and §7 (frost-coast narrow
   passages).
 - **Task:** 4.1
+
+## 2026-12-26 — Task 4.2 buoy-lane and closed-boundary check geometry
+- **Decision:** The specs name the "buoy passage lanes" and "closed boundaries" checks but give no
+  numbers, so task 4.2 fixes a defensible geometry, calibrated against the generated assets:
+  1. **Buoy passage lane:** each route buoy marks a lane = the corridor along the center-line at the
+     buoy's position. Concretely: take the buoy's closest point on its nearest center-line leg,
+     extend ±`BuoyLaneExtent` (20 m) along that leg, and treat the resulting 40 m segment as the lane
+     axis with half-width `BuoyLaneHalfWidth` (5 m, a 10 m-wide lane ≈ three jetski widths). An
+     obstacle overlaps the lane when `distance(obstacle center, lane axis) < obstacle.Radius + 5 m`.
+     Rationale: buoys are sampled ±12 m off the center-line (CourseAuthoring.LANE_OFFSET), so the
+     lane hugs the racing line the rider weaves through at the buoy; a straight buoy→buoy segment
+     was rejected because alternating sides make it cut across the course interior (false positives
+     on harbor-blue).
+  2. **Calibration:** with those constants every generated obstacle clears every lane by ≥15 m
+     (worst: mirror-lake east-channel rocks), and the narrow-channel relaxation (obstacles ≥10 m from
+     the center-line, 4.1 addendum) stays safe because a radius-3 obstacle only trips the lane at
+     <8 m from the axis. Hand-placed obstacles that block a weaving corridor are now rejected.
+  3. **Closed boundary:** the boundary polygon must be a simple closed loop — ≥3 points, no
+     zero-length edges, no crossing between non-adjacent edges, and |signed area| ≥ 1 m² so it
+     encloses a real water region (the Course Out perimeter). Applied to all 9 courses including
+     dolphin-park. No turn-angle check: amber-bay legitimately has a collinear (0°) boundary vertex.
+  4. The 6 m obstacle safety radius (4.1) is unchanged and stays the binding point-radius rule; its
+     loop is extracted into `CourseValidator.CheckObstacleSafetyRadius` so the self-test can exercise
+     it on broken fixtures. Self-test cases load the generated assets via CourseLibrary and assert
+     both acceptance (all 9 courses pass) and rejection (obstacle-in-lane, bowtie boundary,
+     zero-length edge, obstacle inside the safety radius all throw).
+- **Source:** `specs/courses-and-water/spec.md` "Boundary buoys and obstacles", design.md Decision 6,
+  research-log 4.2 (manual Course Out / Route Buoy), calibration script `/tmp/opencode/lane_check2.py`.
+- **Task:** 4.2
