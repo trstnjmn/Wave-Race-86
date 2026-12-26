@@ -52,6 +52,23 @@ Agent workflow, Unity CLI commands and guardrails: `AGENTS.md`.
 Reference catalog: `design/reference-index.md`.
 Project artifact rules: `openspec/config.yaml`.
 
+## Ready for the overnight run
+
+All design decisions are settled (see `design/course-layouts.md` → *Decisions
+(settled with the user)*). No automation is scheduled; you start the run yourself.
+
+```bash
+openchamber-strata-select load qwen4-35b-a3b-ud-iq4_xs
+openspec validate build-wave-race-86 --strict
+# in OpenCode / OpenChamber:
+/overnight
+```
+
+In the morning check `AUTONOMOUS_REPORT.md`, `design/research-log.md`,
+`design/assumptions-log.md`, the `feature/wr86-g*` branches in OpenChamber and
+`Builds/WaveRace86-x86_64.AppImage`. Full preflight and checklist:
+`design/autonomous-run.md`.
+
 ## Legal note
 
 The Wave Race 64 manual and course maps in `design/references/` are used as design reference
