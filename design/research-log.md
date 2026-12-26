@@ -215,3 +215,23 @@ Rules:
   rather than a realistic or Gerstner shader; per-course water tints stay task 4.3/4.1
   (environment identity spec). Wave parameters remain bound to design.md Decision 4
   (waveHeight 0.5, waveFrequency 0.5, waveLength 15; Calm/Normal/Wild scaling). No spec conflict.
+
+## 3.2 — CPU water height sampling (physics matches the visible surface)
+- **Query:** "Wave Race 64" jetski waves water physics bobbing riding waves gameplay
+- **Sources:** https://www.nintendolife.com/reviews/n64/wave-race-64 (2016 review),
+  https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://inthirdperson.com/2019/07/03/a-look-back-at-wave-race-64 (2019 retrospective)
+- **Findings:**
+  1. Nintendo Life: the waves visibly affect the jet ski — "gentle wobble" in choppier
+    waters, sometimes throwing the rider off; the water height is a gameplay driver, not
+    decoration, so the CPU height the craft rides on must match the rendered surface.
+  2. Official manual: the B Button "dampens the waves" (softens bouncing over waves) and
+    watercraft performance has a Normal setting — wave strength is a course/condition
+    parameter the craft reacts to (Calm/Normal/Wild, task 4.3).
+  3. In Third Person: the three wave variations "completely change your approach" per
+    course; riders skim low points and jump off waves — vertical position from the wave
+    surface must be sampled per frame at the craft position (JetskiController, task 3.3).
+- **Applied:** Confirms `WaterHeight.Sample(x, z, time)` as the per-frame CPU query the
+  JetskiController (3.3) will use for pitch/roll/bobbing, and that the ≤0.05 m CPU-vs-mesh
+  agreement gate (specs/courses-and-water "Low-poly water surface") is what makes the
+  craft ride the visible waves. Formula stays design.md Decision 4; no spec conflict.

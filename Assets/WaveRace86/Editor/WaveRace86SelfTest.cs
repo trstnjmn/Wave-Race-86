@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using WaveRace86; // water types (WaveSettings, WaveRace86LowPolyWater, WaterHeight — task 3.2)
 
 /// <summary>
 /// Headless self-test entry point (specs/build-and-release/spec.md:
@@ -52,6 +53,10 @@ public static class WaveRace86SelfTest
         // Task 2.4: RaceManager driver — grid from previous finish order, countdown,
         // finish/RETIRE result.
         CheckRaceManager();
+
+        // Task 3.2: CPU water height equals the rendered mesh vertex height
+        // (defaults, Calm/Normal/Wild presets, non-zero wave origin).
+        CheckWaterHeight();
 
         if (s_failures > 0)
         {
@@ -717,6 +722,116 @@ public static class WaveRace86SelfTest
         finally
         {
             UnityEngine.Object.DestroyImmediate(retireGO);
+        }
+    }
+
+    /// <summary>Task 3.2: CPU vs mesh water-height agreement per
+    /// specs/courses-and-water/spec.md ("Low-poly water surface" — WaterHeight.Sample
+    /// equals the rendered vertex height within 0.05 m). Batch mode never runs
+    /// Awake/Update, so the test drives the component through its public entry
+    /// points (BuildGridMesh/GenerateWaves) and compares EVERY one of the 40,401
+    /// deformed mesh vertices against the CPU sample. Covers the design.md
+    /// defaults, the Calm/Normal/Wild presets (design.md §4 amplitude/frequency
+    /// scaling; the WaveConditions driver arrives with task 4.3) and a non-zero
+    /// waveOriginPosition; assumptions are logged in design/assumptions-log.md
+    /// (task 3.2 entries).</summary>
+    private static void CheckWaterHeight()
+    {
+        // The design.md Decision 4 defaults the task pins (0.5 / 0.5 / 15, origin 0).
+        WaveSettings defaults = WaveSettings.CreateDefault();
+        Check("WaveSettings default waveHeight == 0.5", defaults.WaveHeight == 0.5f);
+        Check("WaveSettings default waveFrequency == 0.5", defaults.WaveFrequency == 0.5f);
+        Check("WaveSettings default waveLength == 15", defaults.WaveLength == 15f);
+        Check("WaveSettings default waveOriginPosition == (0,0,0)",
+            defaults.WaveOriginPosition == Vector3.zero);
+
+        GameObject go = new GameObject("WaterHeightSelfTest");
+        try
+        {
+            go.AddComponent<MeshFilter>();
+            WaveRace86LowPolyWater water = go.AddComponent<WaveRace86LowPolyWater>();
+            water.BuildGridMesh();
+
+            // Coupling contract (design.md §4): the SAME asset drives the mesh and
+            // the CPU sample; both sides follow one edit.
+            CheckCpuMatchesMesh(water, defaults, "defaults");
+            CheckCpuMatchesMesh(water, MakeWaveSettings(0.25f, 0.35f, 15f, Vector3.zero),
+                "Calm preset (0.25/0.35)");
+            CheckCpuMatchesMesh(water, MakeWaveSettings(0.5f, 0.5f, 15f, Vector3.zero),
+                "Normal preset (0.5/0.5)");
+            CheckCpuMatchesMesh(water, MakeWaveSettings(0.9f, 0.75f, 15f, Vector3.zero),
+                "Wild preset (0.9/0.75)");
+            CheckCpuMatchesMesh(water,
+                MakeWaveSettings(0.5f, 0.5f, 15f, new Vector3(120f, 0f, -80f)),
+                "non-zero waveOriginPosition (120,0,-80)");
+            CheckCpuMatchesMesh(water,
+                MakeWaveSettings(0.9f, 0.75f, 15f, new Vector3(-250f, 0f, 300f)),
+                "Wild preset with non-zero waveOriginPosition");
+        }
+        finally
+        {
+            WaterHeight.Settings = null; // don't leak the shared setting into later tests
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+    }
+
+    /// <summary>Builds a detached WaveSettings with the given design.md §4 values.</summary>
+    private static WaveSettings MakeWaveSettings(float waveHeight, float waveFrequency,
+        float waveLength, Vector3 origin)
+    {
+        WaveSettings settings = WaveSettings.CreateDefault();
+        settings.WaveHeight = waveHeight;
+        settings.WaveFrequency = waveFrequency;
+        settings.WaveLength = waveLength;
+        settings.WaveOriginPosition = origin;
+        return settings;
+    }
+
+    /// <summary>
+    /// Scenario "Wave and physics agreement": deforms the real mesh with
+    /// <paramref name="settings"/> at several times and asserts every vertex's
+    /// y equals <c>WaterHeight.Sample(x, z, time)</c> within 0.05 m. The sample
+    /// goes through the shared <see cref="WaterHeight.Settings"/> property (the
+    /// spec's three-argument signature), which the test points at the same asset
+    /// the mesh reads — the coupling contract of design.md Decision 4.
+    /// </summary>
+    private static void CheckCpuMatchesMesh(WaveRace86LowPolyWater water,
+        WaveSettings settings, string label)
+    {
+        water.Settings = settings;
+        WaterHeight.Settings = settings; // same asset on both sides
+
+        float[] times = { 0f, 1.37f, 7.91f };
+        foreach (float time in times)
+        {
+            water.GenerateWaves(time);
+            // Read the component's authoritative mesh — the one it assigns to the
+            // MeshFilter and renders in play mode. The test must not read
+            // meshFilter.mesh here: in batch mode that getter returns a frozen
+            // snapshot of the assigned mesh taken at first access (proven by
+            // instance-ID diagnostics; see design/assumptions-log.md, task 3.2).
+            Mesh mesh = water.GetWaterMesh();
+            Vector3[] vertices = mesh.vertices;
+            Check($"{label}: mesh has {WaveRace86LowPolyWater.VertexCount} vertices",
+                vertices.Length == WaveRace86LowPolyWater.VertexCount);
+
+            float maxDelta = 0f;
+            int worstIndex = -1;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 v = vertices[i];
+                float cpu = WaterHeight.Sample(v.x, v.z, time);
+                float delta = Mathf.Abs(cpu - v.y);
+                if (delta > maxDelta)
+                {
+                    maxDelta = delta;
+                    worstIndex = i;
+                }
+            }
+
+            Check($"{label} at t={time}: CPU height == mesh vertex height within 0.05 m " +
+                  $"(max delta {maxDelta:0.000000} m at vertex {worstIndex})",
+                maxDelta <= 0.05f);
         }
     }
 

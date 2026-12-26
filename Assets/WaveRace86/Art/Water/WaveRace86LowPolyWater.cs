@@ -63,16 +63,26 @@ namespace WaveRace86
 
         private void Update()
         {
-            GenerateWaves();
+            GenerateWaves(Time.time);
         }
 
         /// <summary>
         /// Builds the indexed quad grid centred on the origin: x/z run from
         /// −375 m to +375 m in 3.75 m steps, y = 0, two upward-wound triangles
         /// per quad. The mesh is dynamic because every vertex moves each frame.
+        /// Public entry point for the headless self-test (task 3.2): batch mode
+        /// never runs <see cref="Awake"/>, so the test builds the grid explicitly
+        /// before deforming it. Runtime behaviour is unchanged.
         /// </summary>
-        void BuildGridMesh()
+        public void BuildGridMesh()
         {
+            // Awake assigns this in play mode; batch mode (task 3.2 self-test)
+            // calls BuildGridMesh directly, so resolve it lazily here.
+            if (meshFilter == null)
+            {
+                meshFilter = GetComponent<MeshFilter>();
+            }
+
             mesh = new Mesh { name = "WaveRace86Water" };
             vertices = new Vector3[VertexCount];
 
@@ -119,19 +129,36 @@ namespace WaveRace86
         }
 
         /// <summary>
+        /// Public entry point for the headless self-test (task 3.2): returns the
+        /// mesh this component deforms and assigns to the <see cref="MeshFilter"/>
+        /// every frame; the test reads its vertices to compare against
+        /// <c>WaterHeight.Sample</c>. It reads this mesh directly instead of
+        /// <c>meshFilter.mesh</c> because in batch mode the MeshFilter's mesh
+        /// getter returns a frozen snapshot of the assigned mesh taken at first
+        /// access (see design/assumptions-log.md, task 3.2); in play mode both
+        /// refer to the same mesh.
+        /// </summary>
+        public Mesh GetWaterMesh()
+        {
+            return mesh;
+        }
+
+        /// <summary>
         /// Deforms the grid with the sine-wave formula from the original
         /// LowPolyWater asset: distance is measured from the wave origin to the
         /// vertex flattened to y = 0, wrapped by the wavelength, then scaled by
         /// the amplitude and phase-shifted by time. Normals are recalculated
         /// every frame, exactly as the reference script does.
+        /// Public entry point for the headless self-test (task 3.2): it deforms
+        /// the grid at an explicit time; <see cref="Update"/> passes
+        /// <see cref="Time.time"/> every frame.
         /// </summary>
-        void GenerateWaves()
+        public void GenerateWaves(float time)
         {
             WaveSettings settings = Settings != null
                 ? Settings
                 : fallbackSettings ?? (fallbackSettings = WaveSettings.CreateDefault());
 
-            float time = Time.time;
             float twoPiFrequency = time * Mathf.PI * 2f * settings.WaveFrequency;
             Vector3 origin = settings.WaveOriginPosition;
 

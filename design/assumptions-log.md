@@ -296,3 +296,64 @@ itself instead of asking the user. Format per entry:
   §2 and §4; `design/asset-library/LowPoly Water/Materials/LowPolyWaterMaterial.mat` +
   `.meta` GUID cross-references (verified by grep); `design/research-log.md` entry 3.1.
 - **Task:** 3.1 (placement/topology also relevant to 3.2 WaterHeight and 6.1 SceneBuilder)
+
+## 2026-12-26 21:40 — How the 3.2 self-test expresses Calm/Normal/Wild presets and zone multipliers
+- **Decision:** Task 3.1 deliberately deferred the Calm/Normal/Wild driver
+  (`WaveConditions.cs`, task 4.3) and the wave-zone multipliers (task 4.1) out of
+  `WaveSettings`. The 3.2 self-test therefore expresses the presets as detached
+  `WaveSettings` instances carrying the design.md §4 scaled values (Calm 0.25/0.35,
+  Normal 0.5/0.5, Wild 0.9/0.75 amplitude/frequency) and asserts the ≤0.05 m
+  CPU-vs-mesh agreement for each, plus a non-zero `waveOriginPosition`.
+  `WaterHeight.Sample` has an explicit-`WaveSettings` overload so tasks 4.1/4.3 can
+  plug zone/preset logic in without breaking the coupling contract; no preset or
+  multiplier fields are added to `WaveSettings` now (avoids speculative fields,
+  same reasoning as the 3.1 entry).
+- **Source:** `design.md` Decisions §4 (Calm/Normal/Wild scaling 0.25/0.5/0.9 and
+  0.35/0.5/0.75); `openspec/changes/build-wave-race-86/tasks.md` tasks 3.2, 4.1, 4.3;
+  `design/assumptions-log.md` 3.1 entry 4.
+- **Task:** 3.2
+
+## 2026-12-26 21:40 — How the headless self-test deforms the water mesh without Play Mode
+- **Decision:** Unity batch mode (`-nographics -executeMethod`) never runs
+  `Awake`/`Update`, so `WaveRace86LowPolyWater`'s two lifecycle methods cannot build
+  and deform the grid for the test. `BuildGridMesh()` became public (with the grid
+  description restored in its doc) and `GenerateWaves()` gained a `float time`
+  parameter and became public; `Update` now calls `GenerateWaves(Time.time)`.
+  Runtime behaviour is unchanged (Awake/Update drive the same code); the task 3.1
+  behaviour and constants are untouched.
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 3.2 ("CPU height
+  equals the mesh vertex height"); `design/autonomous-run.md` (headless self-test
+  after each task).
+- **Task:** 3.2 (touch of 3.1 code is test-entry-point only)
+
+## 2026-12-26 21:40 — WaterHeight.Sample signature and shared-settings mechanism
+- **Decision:** The spec pins `WaterHeight.Sample(x, z, time)` (three arguments), so
+  that exact signature reads a static `WaterHeight.Settings` property with the same
+  fallback as the mesh component (unassigned → `WaveSettings.CreateDefault()` with
+  the design.md 0.5/0.5/15/origin-0 defaults). An additional four-argument overload
+  `Sample(x, z, time, settings)` reads an explicit asset (used by the self-test and
+  reserved for task 4.1 wave zones). The formula mirrors `GenerateWaves` operation
+  for operation (flatten to y=0, distance from origin, `% waveLength / waveLength`,
+  `sin(time·2π·freq + 2π·d)`) so CPU and mesh agree bit-for-bit, well inside the
+  0.05 m gate.
+- **Source:** `specs/courses-and-water/spec.md` "Low-poly water surface" scenario;
+  `design.md` Decisions §4 coupling contract; `Assets/WaveRace86/Art/Water/WaveRace86LowPolyWater.cs`.
+- **Task:** 3.2
+
+## 2026-12-26 15:14 — Batch-mode MeshFilter returns a frozen mesh snapshot; self-test reads the component's mesh directly
+- **Decision:** During task 3.2 verification the self-test compared
+  `WaterHeight.Sample` against `meshFilter.mesh.vertices` and saw values frozen
+  at the state present at first access. Instance-ID diagnostics proved the cause:
+  in `-nographics` batch mode, after `meshFilter.mesh = mesh`, the MeshFilter's
+  mesh getter returns a DIFFERENT Mesh instance — a snapshot clone of the assigned
+  mesh taken at first getter access, never updated afterwards (the component's own
+  `mesh` field kept the fresh deformation; `meshFilter.mesh` did not). Play mode
+  is unaffected (the renderer uses the assigned mesh internally; the getter quirk
+  only affects script reads in batch mode). The self-test therefore reads the
+  authoritative deformed vertices via the new public entry point
+  `WaveRace86LowPolyWater.GetWaterMesh()` instead of `meshFilter.mesh`; the
+  runtime path (`meshFilter.mesh = mesh` in `BuildGridMesh`) is unchanged.
+- **Source:** task 3.2 verification runs (`/tmp/opencode/wr86-3-2.log`,
+  `[DIAG-BUILD] compID=-602 newMeshID=-604 filterID=-600 filterMeshID=-606`);
+  `specs/courses-and-water/spec.md` "Low-poly water surface" (0.05 m gate).
+- **Task:** 3.2
