@@ -1,0 +1,42 @@
+name: Validate plan
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install OpenSpec
+        run: npm install -g @fission-ai/openspec@latest
+
+      - name: Validate OpenSpec change
+        run: openspec validate build-wave-race-86 --strict
+
+      - name: Check YAML and task structure
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys, yaml
+          files = glob.glob('openspec/**/*.yaml', recursive=True) + glob.glob('.github/workflows/*.yml')
+          for f in files:
+              yaml.safe_load(open(f, encoding='utf-8'))
+          tasks = open('openspec/changes/build-wave-race-86/tasks.md', encoding='utf-8').read()
+          boxes = re.findall(r'^- \[[ xX]\] \d+\.\d+ ', tasks, flags=re.M)
+          assert len(boxes) >= 30, f'expected >=30 tracked tasks, found {len(boxes)}'
+          for cap in glob.glob('openspec/changes/build-wave-race-86/specs/*/spec.md'):
+              s = open(cap, encoding='utf-8').read()
+              assert s.startswith('# Spec Delta') and '## Purpose' in s, cap
+              assert s.count('#### Scenario:') >= s.count('### Requirement:'), cap
+          print(f'YAML OK ({len(files)} files), {len(boxes)} tasks, specs OK')
+          PY

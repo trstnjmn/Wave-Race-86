@@ -12,6 +12,33 @@ with a low-poly, semi-realistic art style and gamepad support.
 This repository currently holds the OpenSpec plan and references. The Unity project and
 game code are created by the implementation tasks in `openspec/changes/`.
 
+## Workflow and tooling
+
+- **Local AI:** `strata/qwen4-35b-a3b-ud-iq4_xs` (reasoning high) implements the
+  plan via `/openspec-apply-change`; `glimmer-gsq-rco-iq2_xs` only for tiny edits.
+- **Branches:** one `feature/wr86-g<N>-<topic>` branch per task group; merging
+  happens in **OpenChamber** (see `AGENTS.md`).
+- **OpenChamber actions:** `.openchamber/project.json` exposes OpenSpec status,
+  plan validation, the Unity self-test, AppImage build and branch overview.
+- **CI:** `.github/workflows/validate.yml` validates the OpenSpec change and
+  YAML/task structure on `main` and `feature/**` branches.
+- **Unity Smart Merge:** `.gitattributes`; configure Unity's `UnityYAMLMerge`
+  driver once for clean scene/prefab merges.
+- **Design docs:** `design/menu-style.md`, `design/course-map-guide.md`,
+  `design/course-layouts.md`, `design/reference-index.md`.
+
+## Prerequisites (Linux / AppImage phase)
+
+- Unity **6000.3.31f1** (URP) plus the `unity` CLI; Unity Personal license active.
+- `appimagetool` for packaging (not installed yet — `tools/build-appimage.sh`
+  checks `PATH` and `/tmp/opencode/appimagetool` and prints the install command):
+
+```bash
+curl -L -o /tmp/opencode/appimagetool \
+  https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+chmod +x /tmp/opencode/appimagetool
+```
+
 ## Getting started
 
 ```bash

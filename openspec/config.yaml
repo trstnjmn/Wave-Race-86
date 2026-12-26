@@ -36,7 +36,7 @@ rules:
 operations:
   apply:
     guidance:
-      - Create a feature branch from main before implementation (`git switch -c feature/<change-name>`); never commit implementation work to main. The user merges in OpenChamber.
+      - Create ONE branch per task group before starting that group (`git switch -c feature/wr86-g<N>-<topic>`, see AGENTS.md for the exact list); never commit implementation work to main. The user merges in OpenChamber.
       - Work in small increments; after each task run the Unity headless compile/self-test and report the command and result.
       - Keep platform-specific code behind interfaces so Windows/Android can be added without rewriting gameplay.
       - Never hand-edit generated .meta files by hand; let Unity generate them, then commit them.

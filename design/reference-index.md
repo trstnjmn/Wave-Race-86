@@ -48,6 +48,12 @@ Drake Lake, Southern Island, Glacier Coast. Smaller environment photos exist as
 `*.jpg` / `*.png` (e.g. `suny_beach.jpg`, `glacier_coast.png`).
 `design/references/course-maps/` holds two additional extracted course screenshots.
 
+See `design/course-map-guide.md` for the conversion procedure into
+`CourseDefinition` assets and `design/course-layouts.md` for the planned
+Streckenführung incl. land, wave origin and wave zones. The drawn racing lines
+(yellow in `course-maps/suny beach course.png`, red in `glacier_coast.png`)
+are the best evidence for the center-line waypoints.
+
 Map legend to derive course data from:
 
 - Red/yellow striped or colored bars = start/finish and check markers.
@@ -64,6 +70,11 @@ Map legend to derive course data from:
 - `design/references/n64_waverace_label.jpg` — cartridge label mood.
 - `design/references/wave-race-64-20261208-soundtrack-stickers.jpg` — rider colors,
   jetski shapes, helmets and suits (pose/color inspiration only).
+
+Three **menu screenshots** (main menu, Watercraft Select, Circuit Ranking) were
+provided inline by the user and are described in `design/menu-style.md`; see
+`specs/menu-visual-design/spec.md` for the behavior contract. If they are placed
+in `design/references/`, add the exact filenames here.
 
 ## 4. Music (the only thing kept from the old project)
 

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "projectActions": [
+    {
+      "id": "openspec-status",
+      "name": "OpenSpec Status",
+      "command": "openspec status --change build-wave-race-86",
+      "icon": "server",
+      "platforms": ["linux"]
+    },
+    {
+      "id": "openspec-validate",
+      "name": "Validate Plan",
+      "command": "openspec validate build-wave-race-86 --strict",
+      "icon": "terminal",
+      "platforms": ["linux"]
+    },
+    {
+      "id": "unity-selftest",
+      "name": "Unity Self-Test",
+      "command": "XDG_CONFIG_HOME=\"$HOME/.config\" XDG_DATA_HOME=\"$HOME/.local/share\" XDG_CACHE_HOME=\"$HOME/.cache\" unity run . --timeout 600 -- -nographics -executeMethod WaveRace86SelfTest.Run",
+      "icon": "stack",
+      "platforms": ["linux"]
+    },
+    {
+      "id": "build-appimage",
+      "name": "Build AppImage",
+      "command": "tools/build-appimage.sh",
+      "icon": "stack",
+      "platforms": ["linux"]
+    },
+    {
+      "id": "show-branches",
+      "name": "Branches anzeigen",
+      "command": "git branch -a",
+      "icon": "terminal",
+      "platforms": ["linux"]
+    }
+  ]
+}

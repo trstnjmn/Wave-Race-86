@@ -27,6 +27,8 @@ Existing inputs:
 - Low-poly semi-realistic look based on the reference images, with the LowPoly Water asset as the
   water base and jetskis/riders modeled from the reference images.
 - Full gamepad navigation and a keyboard fallback from the first playable build.
+- The WR64-derived menu look (green plates, lime selection, teal ranking, purple submenu backdrop)
+  as an original low-poly interpretation, specified in `design/menu-style.md`.
 - A documented platform boundary so Windows and Android/touch are additive.
 
 **Non-Goals:**
@@ -177,6 +179,12 @@ random procedural courses (rejected: manual specifies fixed circuits).
 
 **Platform boundary:** pure data + standard Unity types.
 
+The local model derives the actual coordinates from `design/course-map-guide.md`
+and the joint layout draft `design/course-layouts.md` (Streckenführung, land
+polygons, wave origin/wind, BIG/SMALL/RAMP wave zones, Normal/Hard deltas).
+Those docs are the interpretation layer between the reference images and the
+ScriptableObjects; `CourseValidator.Run` remains the acceptance gate.
+
 ### 7. Input: Unity Input System behind `IInputSource`
 
 **Decision:** `Assets/WaveRace86/Settings/WaveRace86Input.inputactions` defines
@@ -224,6 +232,36 @@ cloud), snap/flatpak (rejected: heavier).
 
 **Platform boundary:** all packaging lives in `tools/` and `Editor/LinuxBuild.cs`; no gameplay
 code knows about AppImage.
+
+### 10. Menu visual system
+
+**Decision:** implement the menus with Unity uGUI (`UnityEngine.UI.Text`, no
+TextMeshPro dependency) from a `MenuTheme` ScriptableObject and procedurally
+generated 9-slice sprites:
+
+```
+Assets/WaveRace86/UI/            MenuController.cs, MenuNav.cs, MenuTheme.cs,
+                                 CircuitRankingScreen.cs, WatercraftSelectScreen.cs
+Assets/WaveRace86/Editor/        MenuSpriteFactory.cs (gradient plates, slider bars,
+                                 thumbnails frames, 9-slice borders)
+Assets/WaveRace86/Art/UI/        generated sprites, MenuTheme.asset
+```
+
+`Menu.unity` renders a live 3D water/jet ski scene; the UI canvas is Screen Space
+Overlay on top. The exact screens, palette and layout are in
+`design/menu-style.md`; the behavior contract is `specs/menu-visual-design/spec.md`.
+Fonts are built-in (Liberation Sans / Unity default bold), all text uppercase,
+English; no imported fonts, logos or traced artwork.
+
+**Rationale:** the three reference screenshots define a strong, consistent look,
+and generating the plates procedurally keeps the low-poly art pipeline (decision 5)
+and the legal constraint intact. uGUI avoids adding a package.
+
+**Alternatives:** UI Toolkit/UIDocument (rejected: different styling pipeline for
+the local model), imported UI packs (rejected: style/licensing mismatch).
+
+**Platform boundary:** uGUI and the generated sprites work on desktop and later
+Android; touch adds an input source only, no UI rework.
 
 ## Risks / Trade-offs
 

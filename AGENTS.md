@@ -25,18 +25,39 @@ All artifacts are written in English; keep SHALL/MUST keywords in English.
 ## Git workflow (OpenChamber)
 
 The user reviews and merges in **OpenChamber**. Never commit implementation work
-directly to `main`.
+directly to `main`. There is **one branch per task group** of the active change:
 
-- Before implementing any new feature or OpenSpec change, create a dedicated branch:
-  `git switch -c feature/<change-name>` (kebab-case, e.g. `feature/build-wave-race-86`).
-- For work inside an ongoing change, one branch per feature or task group is fine:
-  `feature/<change-name>-<short-topic>` (e.g. `feature/build-wave-race-86-water`).
+| Group | Branch |
+|---|---|
+| 1 — Unity bootstrap and foundation | `feature/wr86-g1-unity-bootstrap` |
+| 2 — Pure race rules and headless tests | `feature/wr86-g2-race-rules` |
+| 3 — LowPoly Water and watercraft control | `feature/wr86-g3-water-control` |
+| 4 — Courses, wave conditions and AI | `feature/wr86-g4-courses-ai` |
+| 5 — Jetskis, riders and low-poly art | `feature/wr86-g5-art` |
+| 6 — Shell, HUD, modes, audio and persistence | `feature/wr86-g6-shell-hud` |
+| 7 — Linux build, AppImage and final verification | `feature/wr86-g7-build-appimage` |
+
+- Before the first task of a group, run `git switch -c <branch>` as the **first
+  action**, before any file edits. If the branch already exists, `git switch <branch>`.
+- Base a new group's branch on `main` once the previous group's branch is merged in
+  OpenChamber; if it is not merged yet, branch from the previous group's branch and
+  say so explicitly.
 - Commit after each green task on that branch (headless self-test passed) and push it
   with `git push -u origin <branch>`; merging is left to the user in OpenChamber.
-- If a session starts on `main`, create the branch **as the first action** before any
-  file edits. If the feature branch already exists, continue on it.
 - Setup/documentation-only edits explicitly requested by the user (AGENTS.md,
-  `openspec/config.yaml`, `design/reference-index.md`) may go directly to `main`.
+  `openspec/config.yaml`, `design/*.md`, `.openchamber/project.json`,
+  `.github/workflows/`) may go directly to `main`.
+- `.gitattributes` configures Unity Smart Merge for `.unity`/`.prefab`/`.asset`;
+  its `unityyamlmerge` driver needs Unity's `UnityYAMLMerge` binary configured once
+  in git, otherwise normal text merge is used.
+
+## Preferred implementation model
+
+Use `strata/qwen4-35b-a3b-ud-iq4_xs` with **reasoning high** for
+`/openspec-apply-change` (load with
+`openchamber-strata-select load qwen4-35b-a3b-ud-iq4_xs`).
+`strata/glimmer-gsq-rco-iq2_xs` is for tiny mechanical edits only, never for a
+full apply session. Both are local Strata models.
 
 ## Repository layout
 

@@ -45,6 +45,7 @@ AppImage smoke test that launches the packaged game and checks its log for a cle
 - `game-modes`: Championship, Time Trials, Stunt Mode, 2P VS and Options/records behavior.
 - `stunt-system`: checkpoints, time/ring/stunt scoring and acrobatic moves.
 - `art-assets`: low-poly art direction, procedural asset generation and selective import from the raw asset library.
+- `menu-visual-design`: the visual language and layout of the main menu, Watercraft Select and Circuit Ranking screens.
 - `build-and-release`: Unity project setup, packages, headless verification, Linux build and AppImage packaging.
 
 ### Modified Capabilities

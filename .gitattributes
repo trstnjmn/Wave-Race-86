@@ -1,0 +1,31 @@
+# Unity YAML assets: use Unity Smart Merge when its driver is configured.
+# Configure once with Unity's UnityYAMLMerge binary (git falls back to normal merge otherwise).
+*.unity   merge=unityyamlmerge eol=lf
+*.prefab  merge=unityyamlmerge eol=lf
+*.asset   merge=unityyamlmerge eol=lf
+*.mat     merge=unityyamlmerge eol=lf
+*.anim    merge=unityyamlmerge eol=lf
+*.controller merge=unityyamlmerge eol=lf
+*.meta    -merge
+
+# Text files
+*.cs      text eol=lf
+*.sh      text eol=lf
+*.md      text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.json    text eol=lf
+*.toml    text eol=lf
+
+# Binary assets
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.tga     binary
+*.mp3     binary
+*.wav     binary
+*.fbx     binary
+*.dae     binary
+*.obj     binary
+*.glb     binary
+*.pdf     binary
