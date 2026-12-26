@@ -82,6 +82,18 @@ Expert / Reverse SHALL run its 8 courses in the Reversed orientation; Options SH
 - **WHEN** a best time is set on Mirrored Coral Bay
 - **THEN** the Standard Coral Bay record is unchanged
 
+### Requirement: Difficulty layout variants
+
+Each championship course SHALL carry Normal and Hard difficulty variants that differ in all three ways: more obstacles, a faster AI target speed, and a different buoy sequence / racing line. Both variants MUST be validatable by CourseValidator.Run.
+
+#### Scenario: Hard variant differences
+- **WHEN** the Hard variant of a course is loaded instead of Normal
+- **THEN** it has extra obstacles, a different buoy passing order or line, and a higher AI target speed
+
+#### Scenario: Validator covers both
+- **WHEN** CourseValidator.Run executes
+- **THEN** it checks Normal and Hard variants for all 8 courses and all 4 orientations (64 checks) plus the open Dolphin Park area
+
 ### Requirement: Wave conditions
 
 The game SHALL offer Calm, Normal and Wild wave conditions; only times set under the default wave condition MUST be recorded as ranked records.

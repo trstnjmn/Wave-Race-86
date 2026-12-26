@@ -39,7 +39,8 @@ Research is design reference only and never changes these specs.
 - [ ] 4.4 Implement `Scripts/AI/AiRacer.cs` + `WaypointFollower.cs` (3 bots, correct buoy sides, Normal/Hard/Expert target speeds, collision stability, ≤2 m/s rubberband never above 26 m/s); add self-tests and verify `WaveRace86SelfTest.Run` passes.
 
 - [ ] 4.5 Implement `CourseVariant` (Standard, Mirrored, Reversed, MirroredReversed) and `CourseDefinition.ApplyOrientation()` with X-mirroring, waypoint/buoy order reversal, gate-direction flip and Red/Yellow buoy-kind swap; verify `unity run . --timeout 600 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes with added orientation self-tests.
-- [ ] 4.6 Extend `CourseValidator.Run` to validate all 4 variants of the 8 lap courses (32 checks) plus the open Dolphin Park area; add orientation cases to `design/course-layouts.md` and verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all variants valid.
+- [ ] 4.6 Extend `CourseValidator.Run` to validate 4 orientations × 2 difficulties × 8 courses (64 checks) plus the open Dolphin Park area; add orientation cases to `design/course-layouts.md` and verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all variants valid.
+- [ ] 4.7 Implement `DifficultyVariant` (Normal/Hard) on `CourseDefinition` with its own waypoints, buoy sequence, obstacles and AI speed modifier, so Hard differs in all three ways; add self-tests comparing Normal vs Hard for one course and verify `WaveRace86SelfTest.Run` passes.
 
 ## 5. Jetskis, riders and low-poly art from the reference images
 

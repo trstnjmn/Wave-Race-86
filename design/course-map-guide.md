@@ -76,5 +76,4 @@ The four orientations (Standard, Mirrored, Reversed, MirroredReversed) are
 derived from the authored `CourseDefinition` by `ApplyOrientation()` — see
 `design/course-layouts.md`. Reversed swaps Red/Yellow buoy kinds and reverses
 the buoy/waypoint order; Mirrored negates X on all geometry. Do not author
-separate map files per orientation; validate all 32 variants with
-`CourseValidator.Run`.
+separate map files per orientation; validate all 64 variants (4 orientations × 2 difficulties × 8 courses) with `CourseValidator.Run`.

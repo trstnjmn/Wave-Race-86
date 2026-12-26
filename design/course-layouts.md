@@ -280,8 +280,7 @@ Transformation rules for `CourseDefinition.ApplyOrientation()`:
   holds when travelling the loop backwards; wave origin/wind stay as authored.
 - **MirroredReversed:** apply mirroring first, then reversing.
 - All 4 variants share one `CourseDefinition.asset`; `CourseLibrary.Get(id,
-  variant)` caches the transformed copies. `CourseValidator.Run` checks 4 × 8 =
-  32 lap-course variants plus the open Dolphin Park area.
+  variant)` caches the transformed copies. `CourseValidator.Run` checks 4 orientations × 2 difficulties × 8 = 64 variants plus the open Dolphin Park area.
 - **Expert / Reverse** uses `Reversed` for all 8 courses. `Options` exposes an
   orientation selector for Time Trials and 2P VS. Records are keyed by
   `(courseId, variant)`, so a Mirrored best time never overwrites a Standard one.
@@ -289,15 +288,22 @@ Transformation rules for `CourseDefinition.ApplyOrientation()`:
 See `specs/courses-and-water/spec.md` (Orientation requirements) and
 `design.md` decision 11.
 
-## Open decisions (remaining — input needed)
+## Decisions (settled with the user)
 
-1. **Normal/Hard deltas:** do the variants differ only by obstacles + AI speed,
-   or also by buoy sequence / racing line (some Hard maps visibly add buoys)?
-2. **`frost-coast` gate direction:** confirm the assumption "south-east heading
-   north" from the magazine's red route. (`dolphin-park` has no gate: open area.)
-3. **Wave origins / wind:** confirm the per-course origins in the table above,
-   or name the courses where waves should come from another side.
-4. **Display names:** confirm the 9 proposed names above or give replacements.
+1. **Normal/Hard deltas = all three**: Hard variants add obstacles, raise the AI
+   target speed **and** change the buoy sequence / racing line. Where the
+   reference maps show an obvious difference (e.g. `coral-bay` Hard's star
+   cluster), use that; otherwise derive a stricter buoy order and line in the
+   same visual grammar and let `CourseValidator.Run` approve it.
+2. **`frost-coast` gate direction confirmed**: south-east heading **north**
+   along the magazine's red route. `dolphin-park` has no gate (open area).
+3. **Wave origins / wind table confirmed** as authored above per course.
+4. **Display names confirmed**: Coral Bay, Amber Bay, Mirror Lake, Fortress
+   Reef, Blue Harbor, Neon City, Frost Coast, Palm Atoll,
+   `Dolphin Park — Free Training`.
 
-Resolved: circuit order, "Expert / Reverse" meaning, orientation variants,
-one asset per course with flags, image mapping, `dolphin-park` as free training.
+Also settled: circuit order, "Expert / Reverse" meaning, all 4 orientation
+variants, one asset per course with variant flags, image mapping, and
+`dolphin-park` as an open free-training/stunt park.
+
+No open design decisions remain. Start the autonomous run with `/overnight`.

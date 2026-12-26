@@ -274,8 +274,10 @@ buoy order, flip gate direction, swap Red/Yellow buoy kinds (so "red = pass
 right" still holds), then mirror first when combined. `CourseLibrary.Get(id,
 variant)` caches the four variants. `OptionsMenu` exposes an orientation
 selector; `SaveService` keys records by `(courseId, variant)`; Expert/Reverse
-uses `Reversed` for all 8 courses. `CourseValidator.Run` validates all 4
-variants of all 8 lap courses (32 checks) plus the open Dolphin Park area.
+uses `Reversed` for all 8 courses. `CourseDefinition` also carries `DifficultyVariant` (Normal/Hard),
+each with its own waypoints, buoy sequence, obstacles and AI speed modifier;
+orientation applies on top, so `CourseValidator.Run` validates 4 orientations
+× 2 difficulties × 8 courses = 64 checks plus the open Dolphin Park area.
 
 **Rationale:** the user wants reversed Expert courses and additionally mirrored,
 reversed and mirrored+reversed variants. Deriving them from one asset avoids 4×
