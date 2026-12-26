@@ -357,3 +357,25 @@ Rules:
   `IsRanked` rule that is true only for the default (Normal), and `CourseEnvironment.PropSet` so each
   of the 9 courses owns a prop set; CourseValidator enforces prop-set assignment and environment
   uniqueness across assets. No spec conflict.
+
+## 4.4 — AI opponents: roster size, difficulty scaling and buoy-side behavior
+- **Queries:** "Wave Race 64 AI difficulty computer racers speed behavior manual";
+  "Wave Race 64" difficulty levels computer opponents faster aggressive expert
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/12009 (Pyro_Vesten FAQ),
+  https://wiki-origin.giantbomb.com/wiki/Games/Wave_Race_64 (Giant Bomb wiki)
+- **Findings:**
+  1. Manual (Championship): "You will race your JET SKI watercraft against three computer
+     controlled opponents in a series of races" — exactly 3 AI opponents per race, matching
+     specs/ai-opponents "Four racers per race" (player + 3 AI).
+  2. Manual (Difficulty Level): "As the difficulty level increases, your opponent's speed will
+     increase as will the number of obstacles on the course" — opponent target speed scales with
+     Normal < Hard < Expert (obstacle density is task 4.6's DifficultyVariant, not 4.4).
+  3. GameFAQs FAQ + Giant Bomb wiki (Expert): "The opponents are fast and make few mistakes" —
+     Expert = highest target speed AND the fewest steering mistakes, matching the spec scenario.
+     Manual (Route Buoy) re-confirms: pass right of red, left of yellow.
+- **Applied:** `Scripts/AI/AiRacer.cs` with per-difficulty base target speeds (Normal 20, Hard 23,
+  Expert 26 m/s — values are an assumption, design/assumptions-log.md 4.4), a per-difficulty
+  steering-mistake rate (Expert lowest), correct-side buoy aiming in `Scripts/AI/
+  WaypointFollower.cs` (red → pass point right of the buoy, yellow → left), and the spec's fair
+  rubberband (≤ +2 m/s beyond a 100 m player gap, never above 26 m/s, no teleporting).

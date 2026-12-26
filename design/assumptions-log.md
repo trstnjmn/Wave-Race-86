@@ -620,3 +620,41 @@ itself instead of asking the user. Format per entry:
   design.md Decision 4; design/course-layouts.md "Common model" (global WaveConditions scale on top
   of zones); research-log 4.3.
 - **Task:** 4.3
+
+## 2026-12-26 23:55 — Task 4.4: AI difficulty speeds, rubberband shape, mistake model and progress tracking
+- **Decision:**
+  1. **Difficulty target speeds** are not specified anywhere (specs only fix the ordering
+     Normal < Hard < Expert and the 26 m/s ceiling), so `AiRacer` uses Normal 20 m/s,
+     Hard 23 m/s, Expert 26 m/s (= `Constants.MaxSpeed`). Manual/research-log 4.4 only says
+     "opponent speed increases with difficulty". All three stay ≤ 26 m/s before rubberbanding.
+  2. **Rubberband shape**: specs/ai-opponents "Fair rubberbanding" fixes the bounds (bonus ≤ +2 m/s,
+     player gap > 100 m, result never > 26 m/s, no teleporting) but not the curve. Chosen: 0 bonus
+     up to a 100 m gap, linear ramp to the full +2 m/s at 200 m, final target hard-clamped to
+     `Constants.MaxSpeed`. Catch-up only ever changes the *target speed*; position always advances
+     at ≤ Speed·dt, so teleporting is impossible by construction.
+  3. **Steering mistakes**: spec says Expert uses "the fewest steering mistakes" without defining
+     them. Model: each bot has a seeded `System.Random`; per tick it may start a short "wander"
+     (lateral offset of the aim point, ≤ 2.5 m, lasting 0.6 s) with probability
+     rate·dt, rates Normal 0.4/s, Hard 0.12/s, Expert 0.02/s (Expert fewest, strictly ordered).
+     The wander magnitude stays below the 4 m buoy-pass clearance, so a mistake can never flip the
+     pass side — AI mistakes cost line/time, they never self-disqualify the bot (a wrong-side pass
+     would be a Miss per race-rules; that stays a player-side rule).
+  4. **AI progress tracking** (assumptions-log 2.4 note): `AiRacer` owns a `RaceState` (or adopts
+     an injected one) and feeds it from `WaypointFollower` events — correct-side buoy passes raise
+     power via `RegisterBuoyPass`, gate wraps register laps via `RegisterLap`. Wiring the AI states
+     into `RaceManager`'s finish order/grid stays a task 6.x concern: `SetupRace` already accepts
+     any roster and orders every id deterministically, so 4.4 adds no driver code.
+  5. **AI speed is difficulty-driven, not power-driven**: the manual ties power to speed for the
+     player, but the specs tie AI speed to difficulty + rubberband only. `AiRacer` still tracks
+     power in its `RaceState` (correct passes raise it, spec scenario "AI passes a buoy correctly
+     → power level increases"), but the driven speed comes from the difficulty table.
+  6. **Movement model**: kinematic on the map plane (X east, Z north) like a thin cousin of
+     `JetskiController` — same 90°/s yaw cap and 10 m/s² acceleration so the bots feel like the
+     player craft; y is left untouched (water-surface coupling arrives with the scene tasks).
+     Buoy-pass clearance is 4 m (CourseValidator lane half-width is 5 m); the follower aims at the
+     pass point (red → right of buoy, yellow → left) whenever the next buoy is within 45 m ahead.
+  7. **Namespace**: `Scripts/AI/` uses `namespace WaveRace86` (like Courses/ and Watercraft/);
+     it consumes the global `RaceState`/`BuoyKind`/`RaceDifficulty` types.
+- **Source:** `specs/ai-opponents/spec.md` (all five requirements); `specs/race-rules/spec.md`
+  (buoy sides, power); design.md Decisions 2/3; research-log 4.4; assumptions-log 2.4/3.4.
+- **Task:** 4.4

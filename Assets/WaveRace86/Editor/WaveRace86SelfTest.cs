@@ -80,6 +80,12 @@ public static class WaveRace86SelfTest
         // assigned, identities unique across the 9 assets).
         CheckWaveConditions();
 
+        // Task 4.4: AI opponents — 3-bot roster, correct-side buoy aiming
+        // (red right / yellow left), Normal < Hard < Expert target speeds with
+        // the fewest Expert mistakes, ≤ +2 m/s rubberband beyond a 100 m gap
+        // never above 26 m/s, stability-scaled collisions and no teleporting.
+        CheckAiRacers();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -1694,6 +1700,218 @@ public static class WaveRace86SelfTest
             noProps.Environment.PropSet = CoursePropSet.None;
             CheckCourseRejected("course without a prop set", noProps, "unassigned");
         }
+    }
+
+    // ---------- task 4.4: AI opponents ----------
+
+    // Acceptance: a 3-bot roster (Wave Race 64 manual: "three computer
+    // controlled opponents"); buoy pass points on the correct side (red → the
+    // craft passes right of the buoy, yellow → left) mirroring
+    // CourseBuoy.ExpectedSide / RaceState; Normal < Hard < Expert target speeds
+    // with the fewest Expert steering mistakes; rubberband ≤ +2 m/s beyond a
+    // 100 m player gap, hard-capped at 26 m/s; collision stability scales the
+    // disturbance and never changes power; movement never teleports (each step
+    // ≤ Speed·dt).
+    private static void CheckAiRacers()
+    {
+        CourseLibrary.ClearCache();
+        IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
+        CourseDefinition course = null;
+        foreach (CourseDefinition candidate in courses)
+        {
+            if (candidate.IsLapCourse && candidate.Waypoints.Count >= 3 &&
+                candidate.Buoys.Count >= 2)
+            {
+                course = candidate;
+                break;
+            }
+        }
+        Check("AI tests found a lap course with buoys", course != null);
+        if (course == null)
+        {
+            return;
+        }
+
+        // Roster: exactly 3 bots, unique ids, Watercraft tag, staggered slots.
+        List<AiRacer> roster = AiRacer.CreateRoster(course, RaceDifficulty.Normal);
+        Check("AiRacer.OpponentCount == 3", AiRacer.OpponentCount == 3);
+        Check("CreateRoster makes 3 bots", roster.Count == 3);
+        var ids = new HashSet<int>();
+        var slots = new HashSet<Vector3>();
+        bool tagged = true;
+        foreach (AiRacer racer in roster)
+        {
+            ids.Add(racer.RacerId);
+            slots.Add(racer.Position);
+            tagged &= racer.gameObject.CompareTag(Constants.WatercraftTag);
+        }
+        Check("roster ids are unique", ids.Count == 3);
+        Check("roster slots are staggered", slots.Count == 3);
+        Check("roster bots carry the Watercraft tag", tagged);
+        foreach (AiRacer racer in roster)
+        {
+            UnityEngine.Object.DestroyImmediate(racer.gameObject);
+        }
+
+        // Buoy geometry: pass point on the correct side, and the craft-side
+        // measurement at that point matches CourseBuoy.ExpectedSide (the side
+        // RaceState counts as correct) for every buoy of the course.
+        WaypointFollower follower = new WaypointFollower(course);
+        bool geometryOk = true;
+        for (int i = 0; i < course.Buoys.Count; i++)
+        {
+            CourseBuoy buoy = course.Buoys[i];
+            Vector2 direction = follower.BuoyTravelDirection(i);
+            Vector2 right = WaypointFollower.RightOf(direction);
+            Vector2 pass = WaypointFollower.BuoyPassPoint(buoy, direction,
+                WaypointFollower.BuoyPassClearance);
+            // The pass point sits right of a red buoy and left of a yellow one.
+            float offsetSide = Vector2.Dot(pass - buoy.Position, right);
+            geometryOk &= buoy.Kind == BuoyKind.Red ? offsetSide > 0f : offsetSide < 0f;
+            // A craft AT the pass point measures the buoy on the expected side
+            // (same projection as BuoyPassage.SideOfCraft / RegisterPass).
+            float lateral = Vector2.Dot(buoy.Position - pass, right);
+            BuoySide measured = lateral < 0f ? BuoySide.Left : BuoySide.Right;
+            geometryOk &= measured == buoy.ExpectedSide;
+        }
+        Check("buoy pass points are correct-sided for every buoy (red right, yellow left)",
+            geometryOk);
+
+        // Aim point: within BuoyAimRange ahead of the next buoy the follower
+        // aims at its pass point instead of the center-line waypoint.
+        CourseBuoy first = course.Buoys[0];
+        Vector2 firstDir = follower.BuoyTravelDirection(0);
+        Vector2 stand = first.Position - firstDir * 20f; // 20 m before the buoy
+        follower.Update(stand);
+        Vector2 expectedAim = WaypointFollower.BuoyPassPoint(first, firstDir,
+            WaypointFollower.BuoyPassClearance);
+        Check("aim point switches to the buoy pass point within range",
+            Vector2.Distance(follower.TargetPoint, expectedAim) < 1e-3f);
+
+        // Progress wiring: a synthetic correct-side pass through the bot's own
+        // follower raises its RaceState power (spec "AI passes a buoy correctly").
+        GameObject driverGO = new GameObject("AiDriverTest");
+        AiRacer driver = driverGO.AddComponent<AiRacer>();
+        driver.Configure(course, RaceDifficulty.Expert, 7, 424242);
+        Check("Configure adopts the racer id into RaceState", driver.State.RacerId == 7);
+        Vector2 pass0 = WaypointFollower.BuoyPassPoint(first, firstDir,
+            WaypointFollower.BuoyPassClearance);
+        driver.Follower.Update(pass0);
+        Check("correct-side buoy pass raises AI power", driver.State.Power == 1);
+        Check("follower counted the pass", driver.Follower.TotalBuoyPasses == 1);
+
+        // Difficulty ordering and the fair-rubberband bounds.
+        Check("Normal < Hard < Expert base target speeds",
+            AiRacer.NormalTargetSpeed < AiRacer.HardTargetSpeed &&
+            AiRacer.HardTargetSpeed < AiRacer.ExpertTargetSpeed);
+        Check("Expert base speed equals MaxSpeed (26 m/s)",
+            Mathf.Approximately(AiRacer.BaseTargetSpeed(RaceDifficulty.Expert),
+                Constants.MaxSpeed));
+        Check("rubberband: no bonus at or below a 100 m gap",
+            AiRacer.RubberbandBonus(0f) == 0f && AiRacer.RubberbandBonus(100f) == 0f);
+        Check("rubberband: linear ramp (150 m gap → +1 m/s)",
+            Mathf.Approximately(AiRacer.RubberbandBonus(150f), 1f));
+        Check("rubberband: full +2 m/s from a 200 m gap on",
+            Mathf.Approximately(AiRacer.RubberbandBonus(200f), 2f) &&
+            Mathf.Approximately(AiRacer.RubberbandBonus(1000f), 2f));
+        Check("rubberband never pushes the target above 26 m/s",
+            AiRacer.ComputeTargetSpeed(RaceDifficulty.Expert, 1000f) <=
+                Constants.MaxSpeed + 1e-4f);
+        Check("Normal + full bonus is 22 m/s",
+            Mathf.Approximately(AiRacer.ComputeTargetSpeed(RaceDifficulty.Normal, 1000f),
+                AiRacer.NormalTargetSpeed + AiRacer.RubberbandMaxBonus));
+
+        // No teleporting: 10 s of Expert ticking with a full rubberband bonus —
+        // every step (and the returned distance) is ≤ Speed·dt, speed and target
+        // stay ≤ 26 m/s, and the bot actually moves.
+        float dt = 1f / 60f;
+        driver.UpdatePlayerGap(500f);
+        Vector3 last = driver.Position;
+        bool noTeleport = true;
+        bool capped = true;
+        float travelled = 0f;
+        for (int i = 0; i < 600; i++)
+        {
+            float returned = driver.Tick(dt);
+            float step = Vector3.Distance(last, driver.Position);
+            noTeleport &= returned <= driver.Speed * dt + 1e-4f &&
+                          step <= driver.Speed * dt + 1e-4f;
+            capped &= driver.Speed <= Constants.MaxSpeed + 1e-4f &&
+                      driver.TargetSpeed <= Constants.MaxSpeed + 1e-4f;
+            travelled += step;
+            last = driver.Position;
+        }
+        Check("AI movement never teleports (step ≤ Speed·dt)", noTeleport);
+        Check("AI speed and target stay ≤ 26 m/s under full rubberband", capped);
+        Check("AI bot actually moves", travelled > 10f);
+        UnityEngine.Object.DestroyImmediate(driverGO);
+
+        // Collision stability: identical hits disturb a rating-1 bot more than a
+        // rating-5 bot, and never change power.
+        GameObject wobblyGO = new GameObject("AiWobbly");
+        GameObject steadyGO = new GameObject("AiSteady");
+        AiRacer wobbly = wobblyGO.AddComponent<AiRacer>();
+        AiRacer steady = steadyGO.AddComponent<AiRacer>();
+        wobbly.Configure(course, RaceDifficulty.Normal, 11, 555);
+        steady.Configure(course, RaceDifficulty.Normal, 12, 555);
+        wobbly.CollisionStabilityRating = 1;
+        steady.CollisionStabilityRating = 5;
+        for (int i = 0; i < 120; i++) // 2 s: both accelerate to the same speed
+        {
+            wobbly.Tick(dt);
+            steady.Tick(dt);
+        }
+        Check("identical seeds reach identical speeds",
+            Mathf.Approximately(wobbly.Speed, steady.Speed));
+        int powerBefore = wobbly.State.Power;
+        Vector2 hit = new Vector2(1f, 0f);
+        wobbly.ApplyCollisionImpact(hit, 4f);
+        steady.ApplyCollisionImpact(hit, 4f);
+        Check("stability 5 loses less speed than stability 1",
+            steady.Speed > wobbly.Speed);
+        Check("collision never changes power",
+            wobbly.State.Power == powerBefore && steady.State.Power == powerBefore);
+        Check("DisturbanceScale ordered (1 > 5)",
+            AiRacer.DisturbanceScale(1) > AiRacer.DisturbanceScale(5));
+        UnityEngine.Object.DestroyImmediate(wobblyGO);
+        UnityEngine.Object.DestroyImmediate(steadyGO);
+
+        // Mistake model: rates strictly ordered, wander inside the pass
+        // clearance (a mistake can never flip a buoy side), and a seeded 600 s
+        // run shows Expert wandering less than Normal.
+        Check("mistake rates ordered Normal > Hard > Expert",
+            AiRacer.MistakeRateNormalPerSec > AiRacer.MistakeRateHardPerSec &&
+            AiRacer.MistakeRateHardPerSec > AiRacer.MistakeRateExpertPerSec);
+        Check("wander stays inside the buoy pass clearance",
+            AiRacer.WanderMagnitudeMeters < WaypointFollower.BuoyPassClearance);
+        int normalWanders = CountAiWanders(course, RaceDifficulty.Normal, 1234);
+        int expertWanders = CountAiWanders(course, RaceDifficulty.Expert, 1234);
+        Check("Expert makes fewer steering mistakes than Normal (seeded run)",
+            expertWanders < normalWanders);
+    }
+
+    /// <summary>Counts wander starts of one AI bot over 600 simulated seconds
+    /// (0.1 s ticks); used to compare the per-difficulty mistake rates.</summary>
+    private static int CountAiWanders(CourseDefinition course, RaceDifficulty difficulty,
+        int seed)
+    {
+        GameObject go = new GameObject("AiWanderTest");
+        AiRacer racer = go.AddComponent<AiRacer>();
+        racer.Configure(course, difficulty, 21, seed);
+        int starts = 0;
+        bool wasActive = false;
+        for (int i = 0; i < 6000; i++)
+        {
+            racer.Tick(0.1f);
+            bool active = racer.WanderActive;
+            if (active && !wasActive)
+            {
+                starts++;
+            }
+            wasActive = active;
+        }
+        UnityEngine.Object.DestroyImmediate(go);
+        return starts;
     }
 
     // ---------- task 4.2: course validation gate ----------
