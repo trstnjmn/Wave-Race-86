@@ -609,3 +609,33 @@ Rules:
   speed-unit gap is resolved as an assumption (integer km/h, design/assumptions-
   log.md task 6.2); the gate time difference follows the spec scenario (+1.3 s
   when 1.3 s behind the rival ahead, hidden when leading). No spec conflict.
+
+## 6.3 — Audio: BGM structure, sound options and engine/splash SFX
+- **Date:** 2026-12-26
+- **Queries:**
+  1. "Wave Race 64 soundtrack music engine sound jetski per-course BGM how many tracks"
+  2. "Wave Race 64 engine sound pitch speed water splash sound effects review audio"
+- **Sources:**
+  - https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf ("Sound" section)
+  - https://retrogameman.com/2018-01-27/n64-review-wave-race-64/ (track unlock count)
+  - https://gamefaqs.gamespot.com/n64/199278-wave-race-64/reviews/130385 and https://ign.com/articles/1996-11-16/wave-race-64 (engine/SFX character)
+- **Findings:**
+  1. The WR64 manual's Sound section confirms the exact option set we spec'd:
+     Stereo/Mono/Headphones output plus a BGM on/off toggle during the game —
+     matches specs/hud-and-feedback "Sound options" one-to-one.
+  2. WR64 music is per-course BGM plus a title theme and results/victory cues
+     (the OST lists a Title Theme, Main Theme and per-course tracks such as
+     "Southern Island"; one review counts 6 starting race tracks growing to 8
+     unlocked) — our 6 recovered race MP3s + title/option/victory tracks cover
+     the same structure, with track reuse across courses (reference-index §6).
+  3. Reviews consistently describe the jetski engine as a revving/roaring loop
+     that follows speed ("revving engines as they speed across the water",
+     "the roar of your jet-ski engine as you power around curves") and call out
+     water-impact, crash and wave sounds as the key SFX besides the engine —
+     confirming the spec's engine loop tied to speed plus splash/buoy/trick/
+     crash/UI one-shots.
+- **Applied:** AudioManager keeps an engine loop whose pitch/volume follow
+  speed (Constants.CruiseSpeed→MaxSpeed band), one-shot SFX for splash/buoy/
+  trick/crash/UI, BGM crossfade between title/menu, race-zone, options and
+  victory tracks, and a Stereo/Mono/Headphones + BGM-toggle option surface for
+  task 6.4's Options screen. No spec conflict.

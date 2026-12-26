@@ -107,6 +107,14 @@ public static class WaveRace86SelfTest
         // course point, live order and the closest-opponent-behind indicator.
         CheckRaceHud();
 
+        // Task 6.3: audio fallback — the 8 recovered MP3s exist on disk, the
+        // procedural generators (BGM loop, engine loop, splash/buoy/trick/
+        // crash/UI one-shots) are deterministic and in range, the equal-power
+        // crossfade never dips to silence, engine pitch/volume follow speed,
+        // every course resolves to a race track, BGM-off mutes music but not
+        // engine/UI, and music-zone selection picks the nearest zone.
+        CheckAudioFallback();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -2724,6 +2732,269 @@ public static class WaveRace86SelfTest
         Check("ClosestOpponentBehind -1 when nobody behind",
             RaceHudFormat.ClosestOpponentBehind(Vector2.zero, new Vector2(0f, 1f),
                 new List<Vector2> { new Vector2(5f, 10f) }, 60f) == -1);
+    }
+
+    private static void CheckAudioFallback()
+    {
+        // --- Task deliverable: the 8 recovered MP3s are on disk -------------
+        string[] musicFiles =
+        {
+            "01_title_wave_racer.mp3", "02_sunny_beach.mp3", "03_dolphin_park.mp3",
+            "04_twilight_city.mp3", "05_sunset_bay.mp3", "06_glacier_coast.mp3",
+            "option.mp3", "victory.mp3",
+        };
+        foreach (string file in musicFiles)
+        {
+            Check($"Music asset exists: {file}",
+                AssetDatabase.LoadMainAssetAtPath($"Assets/WaveRace86/Audio/Music/{file}") != null);
+        }
+
+        // --- Procedural BGM fallback: deterministic, in range, seamless ------
+        float[] titleA = SfxLibrary.GenerateTrack(AudioManager.TitleTrackId);
+        float[] titleB = SfxLibrary.GenerateTrack(AudioManager.TitleTrackId);
+        int expectedTrackSamples = Mathf.RoundToInt(SfxLibrary.TrackLoopSeconds * SfxLibrary.SampleRate);
+        Check("GenerateTrack length == 15 s @ 44.1 kHz", titleA.Length == expectedTrackSamples);
+        Check("GenerateTrack deterministic for the same id", SameSamples(titleA, titleB));
+        Check("GenerateTrack in [-1, 1]", InUnitRange(titleA));
+        Check("GenerateTrack has energy", HasEnergy(titleA));
+        Check("GenerateTrack loop seam silent at both ends",
+            Mathf.Abs(titleA[0]) < 0.01f && Mathf.Abs(titleA[titleA.Length - 1]) < 0.05f);
+
+        float[] options = SfxLibrary.GenerateTrack(AudioManager.OptionsTrackId);
+        Check("GenerateTrack differs between ids", !SameSamples(titleA, options));
+        Check("GenerateTrack handles unknown ids (fallback, no error)",
+            InUnitRange(SfxLibrary.GenerateTrack("race_does_not_exist")) &&
+            HasEnergy(SfxLibrary.GenerateTrack("race_does_not_exist")));
+
+        // Every race track id the crosswalk uses generates cleanly.
+        string[] raceTrackIds =
+        {
+            AudioManager.SunnyBeachTrackId, AudioManager.DolphinParkTrackId,
+            AudioManager.TwilightCityTrackId, AudioManager.SunsetBayTrackId,
+            AudioManager.GlacierCoastTrackId,
+        };
+        foreach (string trackId in raceTrackIds)
+        {
+            float[] samples = SfxLibrary.GenerateTrack(trackId);
+            Check($"GenerateTrack('{trackId}') in range + energy",
+                InUnitRange(samples) && HasEnergy(samples));
+        }
+
+        // --- Engine loop: deterministic, integer-cycle seamless --------------
+        float[] engineA = SfxLibrary.GenerateEngineLoop();
+        float[] engineB = SfxLibrary.GenerateEngineLoop();
+        int expectedEngineSamples = Mathf.RoundToInt(SfxLibrary.EngineLoopSeconds * SfxLibrary.SampleRate);
+        Check("GenerateEngineLoop length == 2 s @ 44.1 kHz", engineA.Length == expectedEngineSamples);
+        Check("GenerateEngineLoop deterministic", SameSamples(engineA, engineB));
+        Check("GenerateEngineLoop in [-1, 1]", InUnitRange(engineA));
+        Check("GenerateEngineLoop has energy", HasEnergy(engineA));
+        Check("GenerateEngineLoop seam silent (integer cycles + spray envelope)",
+            Mathf.Abs(engineA[0]) < 0.01f && Mathf.Abs(engineA[engineA.Length - 1]) < 0.05f);
+
+        // --- One-shots: every kind generates, differs from the others --------
+        SfxKind[] kinds = { SfxKind.Splash, SfxKind.Buoy, SfxKind.Trick, SfxKind.Crash, SfxKind.Ui };
+        foreach (SfxKind kind in kinds)
+        {
+            float[] samples = SfxLibrary.GenerateOneShot(kind);
+            int expected = Mathf.RoundToInt(SfxLibrary.DurationFor(kind) * SfxLibrary.SampleRate);
+            Check($"GenerateOneShot({kind}) length", samples.Length == expected);
+            Check($"GenerateOneShot({kind}) in range + energy", InUnitRange(samples) && HasEnergy(samples));
+            Check($"GenerateOneShot({kind}) deterministic", SameSamples(samples, SfxLibrary.GenerateOneShot(kind)));
+        }
+        Check("One-shots differ between kinds",
+            !SameSamples(SfxLibrary.GenerateOneShot(SfxKind.Splash), SfxLibrary.GenerateOneShot(SfxKind.Buoy)) &&
+            !SameSamples(SfxLibrary.GenerateOneShot(SfxKind.Crash), SfxLibrary.GenerateOneShot(SfxKind.Ui)));
+
+        // --- AudioClip factory works headlessly (no sound device) ------------
+        AudioClip clip = SfxLibrary.ToClip(titleA, "test_title");
+        Check("ToClip creates a mono clip at 44.1 kHz",
+            clip != null && clip.channels == 1 && clip.samples == titleA.Length);
+
+        // --- Equal-power crossfade: no silent gap (spec "Change race zone") --
+        // Note: Mathf.Approximately is relative, so comparing against 0/1 needs
+        // an explicit absolute tolerance (cos(float π/2) = -4.37e-8, correct).
+        var start = AudioManager.CrossfadeGains(0f);
+        var end = AudioManager.CrossfadeGains(1f);
+        var mid = AudioManager.CrossfadeGains(0.5f);
+        Check("CrossfadeGains(0) == (1, 0)",
+            Mathf.Abs(start.outGain - 1f) < 1e-6f && Mathf.Abs(start.inGain) < 1e-6f);
+        Check("CrossfadeGains(1) == (0, 1)",
+            Mathf.Abs(end.outGain) < 1e-6f && Mathf.Abs(end.inGain - 1f) < 1e-6f);
+        Check("CrossfadeGains(0.5) equal power ≈ 0.7071",
+            Mathf.Approximately(mid.outGain, 0.70710678f) &&
+            Mathf.Approximately(mid.inGain, 0.70710678f));
+        bool powerConserved = true;
+        float previousOut = float.MaxValue;
+        float previousIn = 0f;
+        for (int i = 0; i <= 20; i++)
+        {
+            var gains = AudioManager.CrossfadeGains(i / 20f);
+            float power = gains.outGain * gains.outGain + gains.inGain * gains.inGain;
+            if (!Mathf.Approximately(power, 1f) ||
+                gains.outGain > previousOut || gains.inGain < previousIn)
+            {
+                powerConserved = false;
+                break;
+            }
+            previousOut = gains.outGain;
+            previousIn = gains.inGain;
+        }
+        Check("Crossfade conserves power (no silent gap) and is monotonic", powerConserved);
+        Check("CrossfadeGains clamps out-of-range t",
+            AudioManager.CrossfadeGains(-1f).outGain == 1f &&
+            AudioManager.CrossfadeGains(2f).inGain == 1f);
+
+        // --- Engine pitch/volume follow speed (spec "Audio system") ----------
+        Check("EnginePitch clamped low/high",
+            Mathf.Approximately(AudioManager.EnginePitchForSpeed(-5f), AudioManager.EngineMinPitch) &&
+            Mathf.Approximately(AudioManager.EnginePitchForSpeed(99f), AudioManager.EngineMaxPitch));
+        Check("EnginePitch at cruise is between bounds and above idle",
+            AudioManager.EnginePitchForSpeed(Constants.CruiseSpeed) > AudioManager.EngineMinPitch &&
+            AudioManager.EnginePitchForSpeed(Constants.CruiseSpeed) < AudioManager.EngineMaxPitch);
+        Check("EnginePitch at MaxSpeed == max",
+            Mathf.Approximately(AudioManager.EnginePitchForSpeed(Constants.MaxSpeed), AudioManager.EngineMaxPitch));
+        Check("EngineVolume clamped low/high",
+            Mathf.Approximately(AudioManager.EngineVolumeForSpeed(-1f), AudioManager.EngineMinVolume) &&
+            Mathf.Approximately(AudioManager.EngineVolumeForSpeed(99f), AudioManager.EngineMaxVolume));
+        Check("EngineVolume rises with speed",
+            AudioManager.EngineVolumeForSpeed(5f) < AudioManager.EngineVolumeForSpeed(18f) &&
+            AudioManager.EngineVolumeForSpeed(18f) < AudioManager.EngineVolumeForSpeed(26f));
+
+        // --- Course → track resolution (reference-index §6 crosswalk) --------
+        Check("coral-bay → sunny_beach",
+            AudioManager.ResolveCourseTrackId("coral-bay") == AudioManager.SunnyBeachTrackId);
+        Check("amber-bay → sunset_bay",
+            AudioManager.ResolveCourseTrackId("amber-bay") == AudioManager.SunsetBayTrackId);
+        Check("harbor-blue → sunny_beach (reuse)",
+            AudioManager.ResolveCourseTrackId("harbor-blue") == AudioManager.SunnyBeachTrackId);
+        Check("neon-city → twilight_city",
+            AudioManager.ResolveCourseTrackId("neon-city") == AudioManager.TwilightCityTrackId);
+        Check("fortress-reef → twilight_city (reuse)",
+            AudioManager.ResolveCourseTrackId("fortress-reef") == AudioManager.TwilightCityTrackId);
+        Check("mirror-lake → dolphin_park",
+            AudioManager.ResolveCourseTrackId("mirror-lake") == AudioManager.DolphinParkTrackId);
+        Check("palm-atoll → sunny_beach (reuse)",
+            AudioManager.ResolveCourseTrackId("palm-atoll") == AudioManager.SunnyBeachTrackId);
+        Check("frost-coast → glacier_coast",
+            AudioManager.ResolveCourseTrackId("frost-coast") == AudioManager.GlacierCoastTrackId);
+        Check("dolphin-park → dolphin_park",
+            AudioManager.ResolveCourseTrackId("dolphin-park") == AudioManager.DolphinParkTrackId);
+        Check("unknown course → default race track (never an error)",
+            AudioManager.ResolveCourseTrackId("no-such-course") == AudioManager.DefaultRaceTrackId &&
+            AudioManager.ResolveCourseTrackId(null) == AudioManager.DefaultRaceTrackId);
+
+        // --- BGM toggle rule (spec "Mute BGM") -------------------------------
+        Check("Music inaudible when BGM off, audible when on",
+            !AudioManager.IsMusicAudible(false) && AudioManager.IsMusicAudible(true));
+        Check("Engine/UI SFX keep playing with BGM off",
+            AudioManager.IsSfxAudible(false) && AudioManager.IsSfxAudible(true));
+
+        // --- Output mode mapping (Sound options; Headphones = Stereo placeholder)
+        Check("SpeakerModeFor Stereo/Mono/Headphones",
+            AudioManager.SpeakerModeFor(SoundOutputMode.Stereo) == AudioSpeakerMode.Stereo &&
+            AudioManager.SpeakerModeFor(SoundOutputMode.Mono) == AudioSpeakerMode.Mono &&
+            AudioManager.SpeakerModeFor(SoundOutputMode.Headphones) == AudioSpeakerMode.Stereo);
+
+        // --- Music zone selection (MusicZoneController.SelectTrackId) --------
+        var zones = new List<MusicZoneController.MusicZone>
+        {
+            new MusicZoneController.MusicZone
+            {
+                TrackId = AudioManager.SunnyBeachTrackId,
+                Center = Vector3.zero,
+                Radius = 10f,
+            },
+            new MusicZoneController.MusicZone
+            {
+                TrackId = AudioManager.TwilightCityTrackId,
+                Center = new Vector3(50f, 0f, 0f),
+                Radius = 10f,
+            },
+            new MusicZoneController.MusicZone
+            {
+                TrackId = AudioManager.DolphinParkTrackId,
+                Center = new Vector3(5f, 0f, 0f),
+                Radius = 10f,
+            },
+        };
+        Check("Zone inside A only picks A",
+            MusicZoneController.SelectTrackId(new Vector3(-8f, 0f, 0f), zones,
+                AudioManager.DefaultRaceTrackId) == AudioManager.SunnyBeachTrackId);
+        Check("Nearest zone wins on overlap (C at 2 m beats A at 3 m)",
+            MusicZoneController.SelectTrackId(new Vector3(3f, 0f, 0f), zones,
+                AudioManager.DefaultRaceTrackId) == AudioManager.DolphinParkTrackId);
+        Check("Zone B picked at its center",
+            MusicZoneController.SelectTrackId(new Vector3(50f, 0f, 0f), zones,
+                AudioManager.DefaultRaceTrackId) == AudioManager.TwilightCityTrackId);
+        Check("Outside all zones → fallback",
+            MusicZoneController.SelectTrackId(new Vector3(25f, 0f, 0f), zones,
+                AudioManager.DefaultRaceTrackId) == AudioManager.DefaultRaceTrackId);
+        Check("Boundary inclusive (exactly at radius counts)",
+            MusicZoneController.SelectTrackId(new Vector3(-10f, 0f, 0f), zones,
+                AudioManager.DefaultRaceTrackId) == AudioManager.SunnyBeachTrackId);
+        Check("Null/empty zone list → fallback",
+            MusicZoneController.SelectTrackId(Vector3.zero, null, "fallback") == "fallback" &&
+            MusicZoneController.SelectTrackId(Vector3.zero,
+                new List<MusicZoneController.MusicZone>(), "fallback") == "fallback");
+        Check("Zone without track id is skipped",
+            MusicZoneController.SelectTrackId(Vector3.zero,
+                new List<MusicZoneController.MusicZone>
+                {
+                    new MusicZoneController.MusicZone { TrackId = string.Empty, Center = Vector3.zero, Radius = 99f },
+                }, "fallback") == "fallback");
+
+        // --- Track id constants match the 8 recovered files ------------------
+        Check("Track ids are the 8 file-derived ids",
+            AudioManager.TitleTrackId == "title" &&
+            AudioManager.OptionsTrackId == "options" &&
+            AudioManager.VictoryTrackId == "victory" &&
+            AudioManager.SunnyBeachTrackId == "race_sunny_beach" &&
+            AudioManager.DolphinParkTrackId == "race_dolphin_park" &&
+            AudioManager.TwilightCityTrackId == "race_twilight_city" &&
+            AudioManager.SunsetBayTrackId == "race_sunset_bay" &&
+            AudioManager.GlacierCoastTrackId == "race_glacier_coast");
+    }
+
+    private static bool SameSamples(float[] a, float[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] != b[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool InUnitRange(float[] samples)
+    {
+        foreach (float sample in samples)
+        {
+            if (sample < -1f || sample > 1f)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool HasEnergy(float[] samples)
+    {
+        float peak = 0f;
+        foreach (float sample in samples)
+        {
+            float abs = Mathf.Abs(sample);
+            if (abs > peak)
+            {
+                peak = abs;
+            }
+        }
+        return peak > 0.01f;
     }
 
     private static void Check(string description, bool condition)

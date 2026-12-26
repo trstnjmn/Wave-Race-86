@@ -216,9 +216,30 @@ namespace WaveRace86
                 TopSpeedForPower(power) * RiderSpeedBandFactor * tuning.TopSpeedFactor);
         }
 
+        private void OnEnable()
+        {
+            // Task 6.3: the landing splash fires the SFX hook (spec "Audio
+            // system"); subscription is self-contained so headless Tick-driven
+            // tests never touch audio (AudioManager.Instance is null there).
+            LandingSplash += HandleLandingSplash;
+        }
+
+        private void OnDisable()
+        {
+            LandingSplash -= HandleLandingSplash;
+        }
+
+        private void HandleLandingSplash()
+        {
+            AudioManager.Instance?.PlayOneShot(SfxKind.Splash);
+        }
+
         private void Update()
         {
             Tick(Time.deltaTime);
+            // Task 6.3: engine loop pitch/volume follow the craft's speed
+            // (specs/hud-and-feedback "Audio system"); no-op outside play mode.
+            AudioManager.Instance?.UpdateEngine(Speed);
         }
 
         /// <summary>

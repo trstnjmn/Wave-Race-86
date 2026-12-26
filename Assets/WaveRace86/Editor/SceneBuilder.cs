@@ -25,15 +25,17 @@ using WaveRace86;
 // wiring; MenuController builds its uGUI at runtime (plain uGUI per design.md
 // Decision 10 — MenuTheme/MenuSpriteFactory screens arrive with 6.6/6.7).
 //
-// Wiring contract (task 6.1 + RaceManager's serialized fields):
-//   Boot.unity  — Title GO (MenuController Role.Title) under the canvas.
+// Wiring contract (task 6.1 + 6.3, RaceManager's serialized fields):
+//   Boot.unity  — Title GO (MenuController Role.Title) under the canvas,
+//                 AudioManager with the 8 recovered music tracks.
 //   Menu.unity  — light/camera, animated water, decorative hull, MenuController
-//                 (Role.MainMenu) + MenuNav under the canvas.
+//                 (Role.MainMenu) + MenuNav under the canvas, AudioManager.
 //   Race.unity  — light/camera, water, player jetski (tag Watercraft),
 //                 RaceManager with the LapTracker start gate and the
 //                 CourseOutTracker boundary wall wired into its serialized
 //                 m_startGate/m_courseOut, MenuController (Role.RacePause) +
-//                 MenuNav under the canvas.
+//                 MenuNav under the canvas, AudioManager, MusicZoneController
+//                 (player transform wired; zones arrive with task 6.7).
 
 /// <summary>
 /// Editor generator for the Boot/Menu/Race scenes and the build scene list.
@@ -46,8 +48,27 @@ public static class SceneBuilder
     private const string WaterMaterialPath = "Assets/WaveRace86/Art/Materials/WaterSurface.mat";
     private const string HullMaterialPath = "Assets/WaveRace86/Art/Materials/HullWhite.mat";
     private const string MeshFolder = "Assets/WaveRace86/Art/Meshes";
+    private const string MusicFolder = "Assets/WaveRace86/Audio/Music";
 
     private static readonly string[] SceneNames = { "Boot", "Menu", "Race" };
+
+    /// <summary>
+    /// The 8 recovered music tracks (task 6.3 copy step from
+    /// design/asset-library/music/), mapped to their AudioManager track ids per
+    /// design/reference-index.md §6. A missing file is a build error here; at
+    /// runtime a missing *clip* falls back to the procedural generator.
+    /// </summary>
+    private static readonly (string TrackId, string File)[] MusicTracks =
+    {
+        (AudioManager.TitleTrackId, "01_title_wave_racer.mp3"),
+        (AudioManager.OptionsTrackId, "option.mp3"),
+        (AudioManager.VictoryTrackId, "victory.mp3"),
+        (AudioManager.SunnyBeachTrackId, "02_sunny_beach.mp3"),
+        (AudioManager.DolphinParkTrackId, "03_dolphin_park.mp3"),
+        (AudioManager.TwilightCityTrackId, "04_twilight_city.mp3"),
+        (AudioManager.SunsetBayTrackId, "05_sunset_bay.mp3"),
+        (AudioManager.GlacierCoastTrackId, "06_glacier_coast.mp3"),
+    };
 
     /// <summary>
     /// Builds Boot.unity, Menu.unity and Race.unity, registers them in the build
@@ -95,6 +116,8 @@ public static class SceneBuilder
         controller.Role = MenuRole.Title;
         controller.InputAsset = inputAsset;
 
+        CreateAudioManager(); // task 6.3: title/menu BGM + procedural fallback
+
         SaveActiveScene("Boot");
     }
 
@@ -119,6 +142,8 @@ public static class SceneBuilder
         controller.Role = MenuRole.MainMenu;
         controller.InputAsset = inputAsset;
         controllerGo.AddComponent<MenuNav>();
+
+        CreateAudioManager(); // task 6.3: title/menu BGM continues into the menu
 
         SaveActiveScene("Menu");
     }
@@ -180,6 +205,9 @@ public static class SceneBuilder
         controller.InputAsset = inputAsset;
         controllerGo.AddComponent<MenuNav>();
 
+        CreateAudioManager(); // task 6.3: race BGM + engine loop + SFX
+        CreateMusicZones(jetski); // task 6.3: distance zones; course zones ride 6.7
+
         SaveActiveScene("Race");
     }
 
@@ -220,7 +248,7 @@ public static class SceneBuilder
         go.transform.position = position;
         go.transform.rotation = Quaternion.Euler(eulerAngles);
         go.AddComponent<Camera>();
-        go.AddComponent<AudioListener>(); // scene standard; audio arrives with task 6.3
+        go.AddComponent<AudioListener>(); // scene standard; AudioManager + zones wired by task 6.3
     }
 
     private static GameObject CreateWater(string name, WaveSettings settings, Material material)
@@ -232,6 +260,51 @@ public static class SceneBuilder
         WaveRace86LowPolyWater water = go.AddComponent<WaveRace86LowPolyWater>();
         water.Settings = settings; // same asset the CPU sampler falls back to (task 3.2 contract)
         return go;
+    }
+
+    /// <summary>
+    /// Task 6.3: an AudioManager GameObject with the 8 recovered MP3s assigned
+    /// to their track ids (design/reference-index.md §6). A missing file throws
+    /// — the copy step is part of the task; at runtime a missing *clip* entry
+    /// would fall back to the procedural generator (AudioManager.ResolveClip).
+    /// </summary>
+    private static void CreateAudioManager()
+    {
+        GameObject go = new GameObject("AudioManager");
+        AudioManager audio = go.AddComponent<AudioManager>();
+
+        SerializedObject serialized = new SerializedObject(audio);
+        SerializedProperty tracks = serialized.FindProperty("m_tracks");
+        foreach ((string trackId, string file) in MusicTracks)
+        {
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{MusicFolder}/{file}");
+            if (clip == null)
+            {
+                throw new InvalidOperationException(
+                    $"Missing music asset {MusicFolder}/{file} (task 6.3 copy step).");
+            }
+            int index = tracks.arraySize;
+            tracks.InsertArrayElementAtIndex(index);
+            SerializedProperty entry = tracks.GetArrayElementAtIndex(index);
+            entry.FindPropertyRelative("Id").stringValue = trackId;
+            entry.FindPropertyRelative("Clip").objectReferenceValue = clip;
+        }
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>
+    /// Task 6.3: distance-based BGM zones for the Race scene, wired to the
+    /// player watercraft. The zone list stays empty until task 6.7 authors the
+    /// per-course zones; the controller then plays its fallback track.
+    /// </summary>
+    private static void CreateMusicZones(GameObject playerJetski)
+    {
+        GameObject go = new GameObject("MusicZoneController");
+        MusicZoneController zones = go.AddComponent<MusicZoneController>();
+        SerializedObject serialized = new SerializedObject(zones);
+        serialized.FindProperty("m_player").objectReferenceValue =
+            playerJetski != null ? playerJetski.transform : null;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static GameObject CreateMeshObject(string name, string meshName, Material material)
@@ -367,12 +440,53 @@ public static class SceneBuilder
             {
                 errors.Add($"{name}.unity has no Canvas.");
             }
+            if (UnityEngine.Object.FindFirstObjectByType<AudioManager>() == null)
+            {
+                errors.Add($"{name}.unity has no AudioManager (task 6.3).");
+            }
+            else
+            {
+                // Task 6.3: every scene's AudioManager carries all 8 tracks
+                // (id + clip) — the same list in each scene keeps the
+                // DontDestroyOnLoad instance consistent.
+                SerializedObject audioSerialized =
+                    new SerializedObject(UnityEngine.Object.FindFirstObjectByType<AudioManager>());
+                SerializedProperty tracks = audioSerialized.FindProperty("m_tracks");
+                if (tracks.arraySize != MusicTracks.Length)
+                {
+                    errors.Add($"{name}.unity AudioManager has {tracks.arraySize} track entries, expected {MusicTracks.Length}.");
+                }
+                else
+                {
+                    foreach ((string trackId, string file) in MusicTracks)
+                    {
+                        bool found = false;
+                        for (int i = 0; i < tracks.arraySize; i++)
+                        {
+                            SerializedProperty entry = tracks.GetArrayElementAtIndex(i);
+                            if (entry.FindPropertyRelative("Id").stringValue == trackId)
+                            {
+                                found = true;
+                                if (entry.FindPropertyRelative("Clip").objectReferenceValue == null)
+                                {
+                                    errors.Add($"{name}.unity AudioManager track '{trackId}' has no clip ({file}).");
+                                }
+                            }
+                        }
+                        if (!found)
+                        {
+                            errors.Add($"{name}.unity AudioManager is missing track '{trackId}' ({file}).");
+                        }
+                    }
+                }
+            }
             if (name == GameFlow.RaceSceneName)
             {
                 CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<RaceManager>() != null, "RaceManager");
                 CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<LapTracker>() != null, "LapTracker start gate");
                 CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<CourseOutTracker>() != null, "CourseOutTracker");
                 CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<JetskiController>() != null, "JetskiController");
+                CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<MusicZoneController>() != null, "MusicZoneController (task 6.3)");
                 GameObject jetski = null;
                 try
                 {
@@ -387,6 +501,19 @@ public static class SceneBuilder
             if (name == GameFlow.MenuSceneName)
             {
                 CheckWiring(errors, name, UnityEngine.Object.FindFirstObjectByType<WaveRace86LowPolyWater>() != null, "water surface");
+            }
+        }
+
+        // Task 6.3: the 8 recovered MP3s must exist on disk under
+        // Assets/WaveRace86/Audio/Music/ (copied from design/asset-library/
+        // music/; the procedural fallback covers a missing *clip assignment*,
+        // not a missing task deliverable).
+        foreach ((string trackId, string file) in MusicTracks)
+        {
+            string musicPath = $"{MusicFolder}/{file}";
+            if (AssetDatabase.LoadMainAssetAtPath(musicPath) == null)
+            {
+                errors.Add($"Music asset missing on disk: {musicPath} (track '{trackId}').");
             }
         }
 

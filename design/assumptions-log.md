@@ -917,3 +917,52 @@ itself instead of asking the user. Format per entry:
   guide arrow, +1.3 s gap); research-log task 6.2 (WR64 manual "Screen
   Display", JP walkthrough layout).
 - **Task:** 6.2
+
+## 2026-12-26 — Task 6.3: audio scope, crossfade math and fallback details
+- **Decision:**
+  1. **MP3 copy:** task 6.3 explicitly directs copying the 8 recovered MP3s
+     from `design/asset-library/music/` into `Assets/WaveRace86/Audio/Music/`
+     (git-tracked, ~30 MB). specs/art-assets "Audio asset reuse" permits the
+     import ("MAY be imported as BGM") and design.md §8 only conditions the
+     copy on acceptable licensing; the tracks are fan-extracted (reference-
+     index §4), so the **procedural fallback is the shippable guarantee**:
+     every track slot whose clip is null/missing resolves to a deterministic
+     procedural loop, and the self-test exercises exactly that path.
+  2. **Crossfade:** equal-power fade (out = cos, in = sin over t ∈ [0,1]),
+     default duration 2.0 s (`AudioManager.CrossfadeDurationSeconds`). The
+     spec scenario "no silent gap" holds because cos²+sin² = 1 at every t, so
+     at least one channel is always audible; linear fades would dip in
+     loudness. Not fixed by any spec, logged here.
+  3. **Engine loop mapping** (spec fixes only "pitch and volume follow
+     speed"): normalized speed = clamp(m/s ÷ Constants.MaxSpeed); pitch
+     0.85 → 2.1, volume 0.35 → 0.95, both linear. WR64 research (review-log
+     6.3) confirms a speed-following revving engine; exact curves are ours.
+  4. **Headphones output mode:** Unity's `AudioSettings.speakerMode` has no
+     native Headphones mode, so 6.3 maps Stereo → `AudioSpeakerMode.Stereo`,
+     Mono → `AudioSpeakerMode.Mono`, Headphones → `AudioSpeakerMode.Stereo` as a
+     placeholder; the binaural/EQ character of WR64's Headphones mode belongs
+     with task 6.4's Options screen (the option surface itself is 6.4).
+  5. **Scene wiring:** `SceneBuilder` adds an `AudioManager` GameObject to
+     Boot/Menu/Race and a `MusicZoneController` to Race (the SceneBuilder
+     comment "audio arrives with task 6.3" reserved exactly this) and its
+     Verify gate now requires them. The *trigger points* for the title/menu/
+     options/victory tracks (MenuController screens, results screen) and the
+     per-course music-zone authoring ride with tasks 6.4/6.7 and course
+     instantiation; the AudioManager/MusicZoneController APIs they need are
+     complete and tested now.
+  6. **Track ids:** `title`, `options`, `victory`, `race_sunny_beach`,
+     `race_dolphin_park`, `race_twilight_city`, `race_sunset_bay`,
+     `race_glacier_coast` — named after the recovered files per the
+     reference-index §6 crosswalk; the 5 recovered race tracks cover 9 courses with the
+     documented reuse (harbor-blue/palm-atoll → sunny_beach, fortress-reef →
+     twilight_city, mirror-lake/dolphin-park → dolphin_park).
+  7. **Procedural fallback character:** seeded (FNV-1a of the track id)
+     arpeggio/bass/pad loops with every note envelope decaying to silence
+     before the loop end (seamless), and an integer-cycle tone stack for the
+     engine loop — deterministic across runs/platforms, stylized to match the
+     low-poly direction. SFX one-shots (splash/buoy/trick/crash/UI) are
+     generated from a seeded noise+tone recipe; no audio assets required.
+- **Source:** tasks.md 6.3; specs/hud-and-feedback "Audio system"/"Sound
+  options"; specs/art-assets "Audio asset reuse"; design.md §8; design/
+  reference-index.md §4/§6; research-log 6.3.
+- **Task:** 6.3

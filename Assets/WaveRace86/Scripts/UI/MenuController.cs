@@ -164,6 +164,16 @@ public class MenuController : MonoBehaviour
 
     private void Start()
     {
+        // Task 6.3: title and main menu share the title/menu track (design/
+        // reference-index.md §6 "Global tracks": 01_title_wave_racer.mp3 →
+        // title/menu). Options (task 6.4) and victory (task 6.7) trigger their
+        // own tracks when those screens arrive; race BGM is driven by
+        // MusicZoneController in the Race scene.
+        if (Role != MenuRole.RacePause)
+        {
+            AudioManager.Instance?.PlayMusic(AudioManager.TitleTrackId);
+        }
+
         if (Role == MenuRole.RacePause)
         {
             SetupRaceFromSelection();
