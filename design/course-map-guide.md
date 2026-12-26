@@ -60,8 +60,10 @@ Course names stay original (see `design/reference-index.md` §6 crosswalk).
 - `frost-coast` has no clean Normal/Hard map: only `glacier_coast.png` (magazine
   page with red route) and `06_glacier_coast.mp3`.
 - `neon-city` has **only** `Twilight City (Hard).png` plus `twiight_city.png`.
-- `dolphin-park` has no course map; it is the practice/stunt course from the
-  manual, with `stunts.jpg` as mood reference.
+- `dolphin-park` is an **open practice & stunt park**, not a circuit. The user's
+  inline course-intro screenshot shows a crescent-shaped green island with tan
+  shore, a red stunt route with yellow ramp signs and a small SW tree island;
+  derive the open area and Stunt checkpoints from it, not a lap course.
 - Some filenames contain embedded newlines (`Sunset Bay (Normal)\n\n.png`).
 
 For these, author a layout in the same visual grammar, state the assumption in

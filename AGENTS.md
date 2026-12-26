@@ -59,6 +59,33 @@ Use `strata/qwen4-35b-a3b-ud-iq4_xs` with **reasoning high** for
 `strata/glimmer-gsq-rco-iq2_xs` is for tiny mechanical edits only, never for a
 full apply session. Both are local Strata models.
 
+## Autonomous / overnight mode
+
+`/overnight` (`.opencode/commands/overnight.md`) starts an unattended run of the
+whole change. When that command or an automation prompt starts the run:
+
+- **Never ask the user questions** and never wait for input; `opencode.json`
+  denies the `question` permission.
+- Resolve every ambiguity in this order, never asking the user: local docs
+  (`AGENTS.md`, `openspec/config.yaml`, change's `proposal.md`, `specs/*/spec.md`,
+  `design.md`, `tasks.md`, `design/*.md`, `design/reference-index.md`), then
+  **online research**: search the web for "Wave Race 64" plus the specific topic
+  (course maps, buoy/pass rules, HUD, race flow, stunt moves, controller feel)
+  and use public pages/images as design reference only.
+- Never download or ship ROMs, copyrighted assets, logos or code; online material
+  only informs our original low-poly implementation.
+- Then choose the option consistent with the specs and log the assumption
+  (timestamp, question, decision, source file/URL, task) in
+  `design/assumptions-log.md`, then continue.
+- Work through `tasks.md` in order, mark checkboxes only after verification
+  passed, commit per green task on the group's branch, and report each command
+  and result. Retry a failed verification at most 3 times with the documented fix.
+- Stop only on a hard blocker (license/tool missing, repeated compile failure):
+  write `AUTONOMOUS_REPORT.md` with what was done, what failed and the exact
+  commands/results, then stop. Never idle, loop or wait.
+- Finish with the full verification sweep and the morning checklist from
+  `design/autonomous-run.md`.
+
 ## Repository layout
 
 - `Assets/` — Unity project (created by the implementation tasks)

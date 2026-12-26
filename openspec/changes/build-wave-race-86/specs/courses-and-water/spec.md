@@ -22,6 +22,18 @@ The game SHALL provide 8 original championship courses with distinct layouts and
 - **WHEN** the player opens Course Select in Championship
 - **THEN** exactly the courses unlocked for the current circuit are listed with their layout thumbnails
 
+### Requirement: Open practice and stunt area
+
+`dolphin-park` SHALL be an open water area with scattered ramps, rings, checkpoints, islands and piers for free practice and Stunt Mode, and MUST NOT be a closed lap circuit with a buoy sequence.
+
+#### Scenario: Free practice
+- **WHEN** the player enters dolphin-park for warm-up
+- **THEN** they can ride freely with no lap counting, buoy passages or start/finish gate order
+
+#### Scenario: Stunt run
+- **WHEN** Stunt Mode runs on dolphin-park
+- **THEN** its 4 checkpoints and rings define a route through the open area, not a closed lap
+
 ### Requirement: Difficulty circuits
 
 Normal SHALL contain 6 courses, Hard 7 courses and Expert 8 courses, and higher difficulties MUST increase opponent speed and obstacle count.

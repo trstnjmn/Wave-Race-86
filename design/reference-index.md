@@ -132,7 +132,7 @@ The reference course names are **design hints only**, not shipped names.
 | `mirror-lake` | Drake Lake | `Drake Lake (Normal).png`, `Drake Lake (Hard).png`, `drake_lake.jpg` | `03_dolphin_park.mp3` |
 | `palm-atoll` | Southern Island | `Southern Island (Normal).png`, `Southern Island (Hard).png`, `souther_island.png` | `02_sunny_beach.mp3` (reuse) |
 | `frost-coast` | Glacier Coast | `glacier_coast.png` (no Normal/Hard map) | `06_glacier_coast.mp3` |
-| `dolphin-park` | Dolphin Park (practice) | `stunts.jpg` for mood/poses (no course map) | `03_dolphin_park.mp3` |
+| `dolphin-park` | Dolphin Park (open practice & stunt park, **no lap course**) | `stunts.jpg` for mood/poses; inline course-intro screenshot (crescent island, red stunt route, yellow ramp signs) | `03_dolphin_park.mp3` |
 
 Global tracks: `01_title_wave_racer.mp3` → title/menu, `option.mp3` → Options,
 `victory.mp3` → results. Buoy icons (`boje links.png`, `boje_rechts.png`),

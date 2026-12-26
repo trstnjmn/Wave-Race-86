@@ -190,36 +190,68 @@ variants; Expert uses the Hard layouts with stronger AI/obstacles.
   different obstacle density.
 - **Music:** `06_glacier_coast.mp3`.
 
-## 9. `dolphin-park` (practice / Stunt)
+## 9. `dolphin-park` (open practice & stunt park, NOT a lap course)
 
-- **Shape:** simple oval with 4 checkpoints and ring gates for Stunt Mode; no
-  championship buoy sequence; also the warm-up course.
-- **Gate:** **assumption** south oval, arrow east.
-- **Land:** a couple of small islands/pier platforms outside the oval; dolphin
-  props in the water.
-- **Waves:** origin **south**, wind north; **SMALL** in the inner oval, **BIG**
-  on the south leg with **RAMP** zones at the stunt jumps so tricks have airtime.
+- **Shape:** an **open water area**, deliberately not a closed circuit. No lap
+  counting, no start/finish gate order, no championship buoy sequence. The user's
+  inline screenshot shows a **large crescent / C-shaped green island with a tan
+  sand shore** in dark-blue water, a small tree island at the south-west, and a
+  **red route line with ~4-5 small yellow ramp/arrow signs** running along the
+  island's inner edge. The right-side panels (`COURSE RECORD`, `BEST TIME`,
+  `BEST LAP`) and the bottom `POINTS NEEDED TO ADVANCE` / `TO ADVANCE` fields are
+  the standard course-introduction UI, not proof of a lap circuit.
+- **Layout:** the red line + yellow signs are the **Stunt route / checkpoints**
+  through the open area (rings, ramps, 4 checkpoint sections); warm-up is free
+  roaming anywhere in the water around the crescent island.
+- **Land:** the big crescent island (green with sand shore) plus the small SW
+  tree island; pier/ramp platforms near the yellow signs; dolphin props in water.
+- **Waves:** origin **south**, wind north; **SMALL** in the sheltered inner
+  crescent, **BIG** on the exposed south/open side with **RAMP** zones at the
+  yellow sign jumps for airtime.
 - **Music:** `03_dolphin_park.mp3`.
+- **Reference:** screenshot supplied inline by the user (not a file); if saved to
+  `design/references/`, add its filename to `design/reference-index.md`.
 
-## Proposed circuit composition
+## Circuit composition (authoritative, from the user)
 
-- **Normal (6):** coral-bay, amber-bay, harbor-blue, neon-city, fortress-reef,
-  mirror-lake.
-- **Hard (7):** adds palm-atoll.
-- **Expert (8):** adds frost-coast.
-- `dolphin-park` stays practice/Stunt only.
+The user fixed the circuit order and course count. IDs are our original names;
+the reference hints are the Wave Race 64 course names used only for design.
+
+**Normal (6 courses)**
+1. `coral-bay` (Sunny Beach)
+2. `amber-bay` (Sunset Bay)
+3. `mirror-lake` (Drake Lake)
+4. `fortress-reef` (Marine Fortress)
+5. `harbor-blue` (Port Blue)
+6. `palm-atoll` (Southern Island)
+
+**Hard (7 courses)**
+1. `coral-bay` · 2. `amber-bay` · 3. `mirror-lake` · 4. `fortress-reef`
+5. `harbor-blue` · 6. `neon-city` (Twilight City) · 7. `palm-atoll`
+
+**Expert / Reverse (8 courses)**
+1. `coral-bay` · 2. `amber-bay` · 3. `mirror-lake` · 4. `fortress-reef`
+5. `harbor-blue` · 6. `neon-city` · 7. `frost-coast` (Glacier Coast)
+8. `palm-atoll`
+
+- `dolphin-park` is an **open practice & stunt park**, not a lap course; it stays outside the championship circuits.
 - 2P VS and Time Trials reuse the same layouts (`game-modes/spec.md`).
+- "Expert / Reverse" is the user's label; whether Expert uses mirrored/reversed
+  layouts is still open (see below) — if yes, add a `Reversed` flag to
+  `CourseDefinition` for Expert.
+- Images for `frost-coast` (Glacier Coast: `glacier_coast.png`) and `neon-city`
+  (Twilight City: `Twilight City (Hard).png`, `twiight_city.png`) already exist;
+  the user is looking for additional images. `dolphin-park` still has no map.
 
 ## Open decisions (to settle together)
 
-1. Is the circuit order above right, or should it follow the manual's Course
-   Select order (which lists e.g. Drake Lake / Glacier Coast earlier)?
+1. **Resolved** — circuit order is fixed above by the user.
 2. Do Normal/Hard variants differ only by obstacles + AI speed, or also by buoy
    sequence / racing line (some Hard maps visibly add buoys)?
 3. Confirm the gate-direction assumptions for `frost-coast` and `dolphin-park`.
 4. One `CourseDefinition` asset with variant fields, or separate assets per
    difficulty?
-5. Should `frost-coast` / `neon-city` / `dolphin-park` be authored freely where
-   maps are missing, or kept until we find better images?
+5. **Partly resolved** — Glacier Coast / Twilight City images exist; user is
+   searching more images. Only `dolphin-park` has no course map.
 6. Are the wave-origin/wind assumptions above plausible, or should waves come
    from a different side for any course?
