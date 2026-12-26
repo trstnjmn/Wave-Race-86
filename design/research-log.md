@@ -37,3 +37,21 @@ Rules:
 - **Sources:** n/a
 - **Findings:** n/a
 - **Applied:** no change; specs already definitive.
+
+## 1.3 — Folder tree and Constants.cs (race constants)
+- **Query:** Wave Race 64 manual rules engine power meter MAX five misses disqualify laps;
+  Wave Race 64 championship points 7/4/2/1
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf,
+  https://en.wikipedia.org/wiki/Wave_Race_64, https://giantbomb.com/wiki/Games/Wave_Race_64
+- **Findings:**
+  1. Manual: engine power increases one level per correct buoy pass, maximum level five
+     ("MAX POWER" display); a Miss resets power to zero and five Misses disqualify the racer.
+  2. Manual: each race is three laps (option mode allows four or more); leaving the pink
+     buoy perimeter starts a Course Out counter and failing to return within five counts
+     retires the racer.
+  3. Manual/Wikipedia/Giant Bomb: championship points 7 (1st), 4 (2nd), 2 (3rd), 1 (4th),
+     0 (retire/DQ).
+- **Applied:** confirms every constant in task 1.3 (LapCount 3, MaxPower 5, MissLimit 5,
+  CourseOutCount 5, points 7/4/2/1/0); no spec change. Note: the manual says the player
+  starts LAST in race 1, while race-rules/spec.md says pole position — spec wins, logged
+  in assumptions-log.md (relevant to task 2.4, not to Constants).

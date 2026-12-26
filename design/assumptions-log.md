@@ -47,3 +47,26 @@ itself instead of asking the user. Format per entry:
   not hand-authored, so they are committed with task 1.2 to keep the tree clean.
 - **Source:** observed filesystem change after `unity pipeline install --project-path .`.
 - **Task:** 1.2
+
+## 2026-12-26 — Task 1.3 constant values and version
+- **Question:** Which exact values go into Constants.cs, and which version string/code?
+- **Decision:** VersionString "0.1.0" / VersionCode 1, matching the existing
+  `ProjectSettings/ProjectSettings.asset` bundleVersion 0.1.0 (design.md Decision §9 says
+  the version lives in both Constants.cs and ProjectSettings). Gameplay constants taken
+  verbatim from task 1.3 and race-rules/spec.md: LapCount 3, MaxPower 5, MissLimit 5,
+  CourseOutCount 5, CruiseSpeed 18 m/s, MaxSpeed 26 m/s, points table 7/4/2/1/0.
+  Advancement tables stay out of Constants.cs (they belong to Scoring.cs, task 2.2).
+- **Source:** openspec/changes/build-wave-race-86/tasks.md 1.3; specs/race-rules/spec.md;
+  ProjectSettings/ProjectSettings.asset (bundleVersion); WR64 manual research pass
+  (see design/research-log.md entry 1.3).
+- **Task:** 1.3
+
+## 2026-12-26 — Start-position conflict (noted, not applied)
+- **Question:** WR64 manual says the player starts LAST in race 1; race-rules/spec.md says
+  the player starts from pole in the first race.
+- **Decision:** the spec is binding (research never overrides a spec); no code written for
+  start positions in task 1.3. Flagged here so task 2.4 (RaceManager start grid) follows
+  the spec, not the manual.
+- **Source:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf;
+  openspec/changes/build-wave-race-86/specs/race-rules/spec.md ("Laps and start position").
+- **Task:** 1.3 (note for 2.4)
