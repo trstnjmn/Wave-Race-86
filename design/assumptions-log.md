@@ -845,3 +845,54 @@ itself instead of asking the user. Format per entry:
   MeshGenerator.cs `WriteMesh` (DeleteAsset+CreateAsset GUID behavior);
   research log task 5.4 (WR64 rider outfit/scheme pairing confirms 5.1 design).
 - **Task:** 5.4
+
+## 2026-12-26 — Task 6.1: MenuController location, scene roles and pause wiring
+
+- **Question:** Task 6.1 must add `Editor/SceneBuilder.cs` + `UI/MenuController.cs`
+  implementing Title → Main Menu → Mode Setup → Race and the pause menu, but
+  several spec pieces belong to later tasks (6.4 Options/SaveService/mode
+  classes, 6.6/6.7 MenuTheme/MenuSpriteFactory/visual screens, tabs). Where
+  does MenuController live, how do the three scenes carry the flow, and how do
+  the pause entries act on the race without touching later-task code?
+- **Decision:**
+  1. `MenuController.cs` goes in `Assets/WaveRace86/Scripts/UI/` (where the
+     existing `MenuNav.cs` lives), not the `Assets/WaveRace86/UI/` path written
+     in design.md §10 — that folder is created by task 6.6/6.7 for the visual
+     screens/prefabs; keeping runtime scripts with their current sibling avoids
+     splitting the UI code across two roots mid-change.
+  2. One `MenuController` class serves all three scenes via a serialized
+     `MenuRole`: `Title` (Boot.unity — the spec's "boot to a title screen";
+     GameFlow calls Boot the title-screen scene), `MainMenu` (Menu.unity —
+     Main Menu → Mode Setup wizard → Race), `RacePause` (Race.unity — Start
+     opens the four-entry pause menu). Mode Setup is a linear wizard
+     (difficulty → watercraft → course) because the full Watercraft Select /
+     Circuit Ranking screens with tabs and sliders are task 6.7; B steps back
+     one level restoring the previous focus (spec "Navigate backwards").
+  3. LB/RB tab events are wired but inert in 6.1 — the only tabbed screen
+     (NORMAL/CUSTOM tuning, menu-style.md Screen 2) arrives with 6.7.
+  4. Selections travel through a static `RaceSelection` carrier
+     (mode, difficulty, riderId, courseId) set before `GameFlow.LoadRace()`;
+     the Race scene's MenuController applies the rider to the JetskiController
+     and calls `RaceManager.SetupRace` with the 4-rider roster (player + the
+     three default rider ids; AI objects arrive with course instantiation).
+  5. Pause freezes the race by disabling RaceManager, CourseOutTracker and
+     JetskiController (all self-driven via Update); Continue re-enables them —
+     state and transform are untouched, so the race resumes from the same
+     position. RETIRE retires the player through the existing public
+     CourseOutTracker API (ReportOutside + 5 × Tick at CountInterval →
+     RaceState.TickCourseOut retires at CourseOutCount), so no new public
+     method is added to the task-2.1 pure rules code; QUIT THE GAME loads the
+     Menu scene (Race scene state is abandoned per the spec, matching
+     GameFlow.LoadMenu).
+  6. Water settings: SceneBuilder authors `Art/Water/WaveSettings.asset` with
+     the design.md defaults and assigns it to the rendered water; the CPU
+     sampler falls back to identical defaults, so mesh and physics agree
+     (task 3.2 contract). Course-driven wave presets wire up with course
+     instantiation; tuning persistence wires up with task 6.4's SaveService.
+  7. The OPTIONS main-menu entry stays inert in 6.1 (the six-entry options
+     screen is task 6.4); the wizard's 2P VS runs as a single-view race until
+     task 6.4's TwoPlayerVs split screen.
+- **Source:** tasks.md 6.1; specs/game-shell-and-flow/spec.md; design.md §2
+  (code layout) and §10 (menu visual system); design/menu-style.md;
+  research-log 6.1 (WR64 pause entries confirmed).
+- **Task:** 6.1

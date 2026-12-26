@@ -554,3 +554,29 @@ Rules:
   mapping. Finding 1 confirms the hull↔rider pairing already implemented in
   5.1; no spec conflict. "Special outfit" alternate colorways are not in the
   specs, so they are noted as a future option only.
+
+## Task 6.1 — SceneBuilder + Menu flow (Title → Menu → Mode Setup → Race, pause)
+
+- **Date:** 2026-12-26
+- **Queries:**
+  1. "Wave Race 64 menu structure championship time trials stunt mode options screens"
+  2. "Wave Race 64 pause menu \"start from beginning\" retire quit game"
+- **Sources:**
+  - https://games.davenportz.com/nintendo/n64/Wave-Race-64.php
+  - https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  - https://archive.org/stream/Nintendo64GameManuals/WaveRace64a_djvu.txt (pause-menu entry text)
+- **Findings:**
+  1. WR64 offers three single-player modes plus multiplayer (Championship, Time
+     Trials, Stunt Mode; a two-player mode exists) — matches our 5-entry main
+     menu (Championship, Time Trials, Stunt Mode, 2P VS, Options).
+  2. The WR64 pause menu is exactly four entries: Continue (restart/resume
+     current race), Retire (quit the race, zero points), Start From Beginning
+     (restart the circuit, same watercraft, same difficulty), Quit The Game
+     (quit the mode and return). This confirms our spec's pause-menu wording
+     and that Retire scores zero.
+  3. WR64 flow is title → main menu → mode select → race, with the race
+     returning to the menu (not a loop back into the race) — matches the
+     game-shell-and-flow spec's MenuController state machine.
+- **Applied:** Confirms the Task 6.1 flow and pause entries already fixed in
+  specs/game-shell-and-flow/spec.md; no spec conflict. Mode list stays as the
+  5 spec entries; "2P VS" is our original naming for the multiplayer entry.
