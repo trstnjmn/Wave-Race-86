@@ -1,0 +1,46 @@
+schema: spec-driven
+
+# Constraints for OpenSpec artifacts and workflows in this project.
+# Facts, commands and references live in AGENTS.md and design/reference-index.md.
+context: |
+  Game title: Wave Race 86. A 3D jetski racing game inspired by Wave Race 64, but built from scratch.
+  Write all OpenSpec artifacts in English; keep OpenSpec headings and SHALL/MUST keywords in English.
+  Player-facing text is English. German is fine in developer notes and code comments.
+  Art direction: low-poly, semi-realistic; faceted geometry, stylized water, readable saturated colors,
+  no photoreal textures. Build most assets procedurally or with simple meshes; use design/asset-library/
+  only as a raw source to import individual assets into Assets/.
+  Platform order: Linux desktop first (AppImage is the primary deliverable), Windows and Android later.
+  Controller support is required from the first playable build (Unity Input System, gamepad + keyboard fallback);
+  touch controls are a later Android phase, not part of the Linux MVP.
+  Engine: Unity 6 (6000.3.31f1), URP, C#. Render pipeline and package choices must stay Linux/URP compatible.
+  Use the original Wave Race 64 manual and course maps in design/references/ only as design reference:
+  do not copy Nintendo/Kawasaki logos, characters, music, course names, or exact artwork into the game.
+  Keep gameplay logic deterministic and headless-testable; verification runs through Unity batchmode
+  (unity run) and the Unity CLI, not manual device testing alone.
+
+rules:
+  proposal:
+    - State the affected capabilities and explicitly list what is out of scope.
+    - State how the change will be verified (headless self-test, editor check, Linux build/AppImage smoke test).
+  specs:
+    - Use SHALL/MUST requirements with at least one WHEN/THEN scenario per requirement.
+    - Express gameplay constants explicitly (laps, points, miss/power limits, timings, speeds) so a local model can implement them without guessing.
+  design:
+    - Name concrete Unity folders, scripts, ScriptableObjects and packages; avoid vague architectural prose.
+    - Call out the platform boundary (Linux MVP vs later Windows/Android) for every subsystem that could leak platform-specific code.
+  tasks:
+    - Break work into small, ordered tasks that Qwen4 or Glimmer can execute one at a time.
+    - Each task names files to create/modify, an acceptance check, and the Unity CLI command to verify it.
+    - Include compile/headless verification and an AppImage smoke test in the final tasks.
+
+operations:
+  apply:
+    guidance:
+      - Work in small increments; after each task run the Unity headless compile/self-test and report the command and result.
+      - Keep platform-specific code behind interfaces so Windows/Android can be added without rewriting gameplay.
+      - Never hand-edit generated .meta files by hand; let Unity generate them, then commit them.
+      - Use design/asset-library/ as read-only input; copy only chosen assets into Assets/ and watch for compile errors in imported pack scripts.
+  archive:
+    guidance:
+      - Record verification commands and outcomes (including the AppImage smoke test) in the archive summary.
+skillsScope: project

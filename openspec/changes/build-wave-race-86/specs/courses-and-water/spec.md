@@ -1,0 +1,63 @@
+# Spec Delta
+
+## Purpose
+
+Defines the course data model, the eight championship layouts, difficulty variants, wave conditions and the low-poly water surface the jet skis race on.
+
+## ADDED Requirements
+
+### Requirement: Course definition assets
+
+Each course SHALL be a `CourseDefinition` ScriptableObject containing an ordered buoy sequence, a center-line waypoint list, a boundary polygon, start gate transform, obstacle placements, wave preset and best-lap field.
+
+#### Scenario: Load a course
+- **WHEN** a race starts with a selected course
+- **THEN** its buoys, boundary, obstacles and wave preset are instantiated from that ScriptableObject
+
+### Requirement: Eight championship courses
+
+The game SHALL provide 8 original championship courses with distinct layouts and visual identities: coral-bay, amber-bay, harbor-blue, neon-city, fortress-reef, mirror-lake, palm-atoll and frost-coast, plus one practice course (dolphin-park).
+
+#### Scenario: Select a course
+- **WHEN** the player opens Course Select in Championship
+- **THEN** exactly the courses unlocked for the current circuit are listed with their layout thumbnails
+
+### Requirement: Difficulty circuits
+
+Normal SHALL contain 6 courses, Hard 7 courses and Expert 8 courses, and higher difficulties MUST increase opponent speed and obstacle count.
+
+#### Scenario: Hard circuit unlock
+- **WHEN** the player clears the Normal circuit
+- **THEN** Hard becomes selectable with 7 courses and faster opponents
+
+### Requirement: Wave conditions
+
+The game SHALL offer Calm, Normal and Wild wave conditions; only times set under the default wave condition MUST be recorded as ranked records.
+
+#### Scenario: Wild waves
+- **WHEN** the player sets wave conditions to Wild before a Time Trial
+- **THEN** waves are visibly larger and the resulting time is not written to the ranked records
+
+### Requirement: Low-poly water surface
+
+The water SHALL use the imported LowPoly Water look (faceted triangle mesh, `WaterShaded.shader` foam/shore shading) and its CPU height sample MUST use the same sine-wave formula so physics matches the visible surface.
+
+#### Scenario: Wave and physics agreement
+- **WHEN** `WaterHeight.Sample(x, z, time)` is called at a vertex position
+- **THEN** its returned height equals the rendered vertex height within 0.05 m
+
+### Requirement: Boundary buoys and obstacles
+
+Pink/red perimeter buoys SHALL mark the Course Out boundary, and obstacles MUST NOT overlap the buoy passage lanes.
+
+#### Scenario: Obstacle placement validation
+- **WHEN** the course validator runs on any course definition
+- **THEN** no obstacle is inside the safety radius of a buoy or center-line waypoint
+
+### Requirement: Environment identity
+
+Each course SHALL have its own sky, fog, lighting color, water tint and low-poly prop set so the 8 courses are visually distinguishable.
+
+#### Scenario: Frost coast look
+- **WHEN** the frost-coast course loads
+- **THEN** its cold sky, pale water tint and ice/rock props differ visibly from coral-bay

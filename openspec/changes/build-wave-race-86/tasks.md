@@ -1,0 +1,61 @@
+# Tasks
+
+Implementation is done with `/openspec-apply-change` by Qwen4 or Glimmer, one task at a time.
+Every Unity CLI command below is run from `/home/torsten/DEV/Wave-Race-86` with the XDG prefix
+from `AGENTS.md` when `unity license status` reports no license. Verify each task before the next.
+
+## 1. Unity bootstrap and foundation
+
+- [ ] 1.1 Bootstrap the Unity project: run `unity projects create Wave-Race-86-Bootstrap --output-dir /tmp/opencode/unity --template 3d --bare --no-cloud --non-interactive --format json`, then copy its `Assets/`, `Packages/`, `ProjectSettings/` into the repo root (do not overwrite OpenSpec/design files); verify `ProjectSettings/ProjectVersion.txt` contains 6000.3.31f1 and `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-bootstrap.log` exits 0 with no compile errors.
+- [ ] 1.2 Add packages: run `unity pipeline install --project-path .`, `unity open .`, `unity status --until-ready --project-path .`, then `unity command package add --project-path .` for `com.unity.inputsystem`, `com.unity.cinemachine`, `com.unity.test-framework` (skip any already present); verify by reading `Packages/manifest.json` (do not edit it) and `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-packages.log` compiles cleanly.
+- [ ] 1.3 Create `Assets/WaveRace86/` folder tree from `design.md`, `Assets/WaveRace86/Scripts/Core/Constants.cs` (version string, version code, lap count 3, max power 5, miss limit 5, course-out count 5, cruise speed 18, max speed 26, points table), and `Assets/WaveRace86/Editor/WaveRace86SelfTest.cs` with a `Run()` that logs 0 failures; verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run -logFile /tmp/opencode/wr86-selftest.log` exits 0.
+- [ ] 1.4 Create `Assets/WaveRace86/Scripts/Core/GameFlow.cs` (Boot/Menu/Race names, LoadRace, LoadMenu) and `Assets/WaveRace86/Scripts/Platform/IPlatformServices.cs` + `DesktopPlatformServices.cs`; verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` still passes and no platform API appears outside `Platform/`.
+- [ ] 1.5 Create `Assets/WaveRace86/Settings/WaveRace86Input.inputactions`, `Scripts/Input/IInputSource.cs`, `InputSystemSource.cs` (gamepad + keyboard bindings) and `UI/MenuNav.cs`; verify the action map asset opens without errors in `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-input.log` and `WaveRace86SelfTest.Run` passes.
+
+## 2. Pure race rules and headless tests
+
+- [ ] 2.1 Implement `Scripts/Race/RaceState.cs` with `RegisterBuoyPass`, `RegisterLap`, `TickCourseOut`, `ApplyFinishOrder` and power/miss/lap fields per `race-rules/spec.md`; extend `WaveRace86SelfTest.Run` with cases for correct/wrong red/yellow passes, MAX power at 5, 5th miss DQ, lap count and course-out return/fail; verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` reports 0 failures.
+- [ ] 2.2 Implement `Scripts/Race/Scoring.cs` with 7/4/2/1/0 points and the Normal (1,2,4,8,12,16), Hard (2,4,6,10,14,21,28) and Expert (2,4,8,12,16,23,30,37) advancement tables plus tie-break; add self-test cases and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 2.3 Implement `Scripts/Race/BuoyPassage.cs`, `LapTracker.cs`, `CourseOutTracker.cs` as thin trigger adapters calling `RaceState`; add a self-test that feeds synthetic events through them and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 2.4 Implement `Scripts/Race/RaceManager.cs` (MonoBehaviour driver, start grid from previous finish order, countdown, finish/RETIRE result); verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes and a compile log has no errors.
+
+## 3. LowPoly Water and watercraft control
+
+- [ ] 3.1 Import only `Ocean50x50W750H750.asset`, `WaterShaded.shader`, `LowPolyWaterMaterial.mat`, `Foam.tga` from `design/asset-library/LowPoly Water/` into `Assets/WaveRace86/Art/Water/`, write `WaveRace86LowPolyWater.cs` (same sine-wave mesh deformation, namespace `WaveRace86`) and `WaveSettings` ScriptableObject; verify `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-water.log` has no shader/compile errors (fallback to URP/Lit with the same mesh if the shader is pink).
+- [ ] 3.2 Implement `Scripts/Watercraft/WaterHeight.cs` matching `WaveRace86LowPolyWater.cs` exactly (waveHeight 0.5, waveFrequency 0.5, waveLength 0.75, time/distance sine formula); add a self-test asserting CPU height equals the mesh vertex height within 0.05 m and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 3.3 Implement `Scripts/Watercraft/JetskiController.cs` with auto-acceleration to 18 m/s, max yaw 90°/s, power-based top speed up to 26 m/s, wave pitch/roll coupling and airborne/landing transitions; add self-tests for speed, yaw and wave coupling, verify `WaveRace86SelfTest.Run` passes.
+- [ ] 3.4 Implement `Scripts/Watercraft/RiderDefinition.cs` (4 riders, 1–5 ratings for Handling/Grip/Collision Stability/Max Speed/Acceleration) and `TuningPreset.cs` (Light↔Heavy, Dash↔Top End, Loose↔Tight, NORMAL/CUSTOM) with persistence via `SaveServiceStub` that is swapped for the real one in group 6; verify `WaveRace86SelfTest.Run` passes and rating effects are asserted.
+
+## 4. Courses, wave conditions and AI
+
+- [ ] 4.1 Implement `Scripts/Courses/CourseDefinition.cs` (buoys, waypoints, boundary polygon, start gate, obstacles, wave preset, best lap), `CourseLibrary.cs` and `Editor/CourseAuthoring.cs` generating 8 championship assets + dolphin-park from the reference map shapes; add `Editor/CourseValidator.cs`; verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all 9 courses valid.
+- [ ] 4.2 Extend `CourseValidator.Run` with safety-radius, buoy-lane and closed-boundary checks; add self-test cases using generated course assets and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 4.3 Implement `Scripts/Courses/WaveConditions.cs` (Calm 0.25/0.35, Normal 0.5/0.5, Wild 0.9/0.75 amplitude/frequency) and per-course environment settings (sky, fog, light, water tint, prop set); verify `CourseValidator.Run` and `WaveRace86SelfTest.Run` pass.
+- [ ] 4.4 Implement `Scripts/AI/AiRacer.cs` + `WaypointFollower.cs` (3 bots, correct buoy sides, Normal/Hard/Expert target speeds, collision stability, ≤2 m/s rubberband never above 26 m/s); add self-tests and verify `WaveRace86SelfTest.Run` passes.
+
+## 5. Jetskis, riders and low-poly art from the reference images
+
+- [ ] 5.1 Implement `Editor/MeshGenerator.cs` that builds 4 faceted jetski hulls (white/red, blue/purple, dark/checkered, red/yellow) and 4 rider bodies (distinct helmets/suit colors/poses) derived from `design/references/stunts.jpg`, `wave-race-64-20261208-soundtrack-stickers.jpg` and `n64_waverace_label.jpg`; verify `unity run . --timeout 600 -- -nographics -executeMethod MeshGenerator.Build -logFile /tmp/opencode/wr86-meshes.log` writes all 8 `.asset` meshes under `Assets/WaveRace86/Art/Meshes/` and compiles cleanly.
+- [ ] 5.2 Extend `MeshGenerator.Build` with red "R" buoys, yellow "L" buoys, pink perimeter buoys, checkered Start/Finish gate with arrow, islands, ramps and obstacles following `boje links.png` / `boje_rechts.png` semantics; verify `MeshGenerator.Build` and `CourseValidator.Run` pass.
+- [ ] 5.3 Selectively copy individual `.fbx`/`.dae`/`.png`/`.mat` files from `design/asset-library/` (rocks, fish, beach props, sky textures) into `Assets/WaveRace86/Art/`, never whole packs or `.cs` files; verify `unity run . --timeout 300 -- -nographics -logFile /tmp/opencode/wr86-imports.log` has no compile errors (Farland Skies scripts must stay out).
+- [ ] 5.4 Write `design/art-bible.md` documenting the low-poly palette, the derived jetski/rider shapes and which reference image inspired each; verify the file exists and `git status --short` shows it beside the `.meta` files generated by Unity.
+
+## 6. Shell, HUD, modes, audio and persistence
+
+- [ ] 6.1 Implement `Editor/SceneBuilder.cs` producing `Boot.unity`, `Menu.unity`, `Race.unity` and `UI/MenuController.cs` with Title → Main Menu → Mode Setup → Race, full gamepad navigation (D-pad/stick, A, B, LB/RB) and pause menu; verify `unity run . --timeout 600 -- -nographics -executeMethod SceneBuilder.BuildAll -logFile /tmp/opencode/wr86-scenes.log` succeeds and `EditorBuildSettings.asset` lists the 3 scenes.
+- [ ] 6.2 Implement `Scripts/UI/RaceHUD.cs` with elapsed/lap/best-lap/rank/lap number/speed/order/miss X marks/opponent indicator/5-segment power meter (MAX POWER), red Course Out guide arrow and Start/Finish time difference; add self-tests for formatting and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 6.3 Implement `Scripts/Audio/AudioManager.cs`, `MusicZoneController.cs`, `SfxLibrary.cs` (procedural engine, splash, buoy, trick, crash, UI + crossfade), copy the 8 MP3s from `design/asset-library/music/` into `Assets/WaveRace86/Audio/Music/` and keep the procedural fallback; add a self-test for the fallback and verify `WaveRace86SelfTest.Run` passes and the compile log has no audio errors.
+- [ ] 6.4 Implement `Scripts/Core/SaveService.cs` (JSON in `persistentDataPath`), `UI/OptionsMenu.cs` (name change, records, wave conditions, Stereo/Mono/Headphones, BGM on/off, erase records, save/load), `Race/ChampionshipCircuit.cs`, `Race/TimeTrial.cs`, `Race/TwoPlayerVs.cs` (split screen, handicap, alternate colors); swap `SaveServiceStub` from 3.4; add persistence/round-trip self-tests and verify `WaveRace86SelfTest.Run` passes.
+- [ ] 6.5 Implement `Scripts/Stunt/StuntRun.cs`, `CheckpointGate.cs`, `RingGate.cs`, `TrickDetector.cs` (Flip, Barrel Roll, Handstand, Backwards, Standing, Somersault) with Time/Ring/Stunt scoring, repeat penalty and ramp speed gate; add self-tests for 6.5 s → 325 points, 5 rings → 750, repeat penalty and ramp speed; verify `WaveRace86SelfTest.Run` passes.
+
+## 7. Linux build, AppImage and final verification
+
+- [ ] 7.1 Implement `Editor/LinuxBuild.cs` with `BuildLinux()` and run `unity build . --target StandaloneLinux64 -o Builds/WaveRace86/WaveRace86.x86_64 --timeout 1800`; verify the player and `_Data` folder exist and `Logs/build-*.log` contains no errors.
+- [ ] 7.2 Write `tools/build-appimage.sh` (AppDir with AppRun, `WaveRace86.desktop`, icon, `appimagetool` check) and `tools/smoke-test-appimage.sh` (launch with timeout, grep log for title-screen readiness marker and no exceptions); verify `Builds/WaveRace86-x86_64.AppImage` is executable and `tools/smoke-test-appimage.sh` exits 0 (or prints an explicit tool-missing warning).
+- [ ] 7.3 Run the full verification sweep: `unity run . --timeout 600 -- -nographics -executeMethod WaveRace86SelfTest.Run`, `openspec validate build-wave-race-86 --strict`, `git status --short` (no `Library/`, `Temp/`, `Logs/`, `Builds/`), and update `README.md` with the build/AppImage commands; verify all commands exit 0 and the README commands run as written.
+- [ ] 7.4 Commit the final state with `git add -A && git commit -m "Wave Race 86: Linux MVP"` including all `.meta` files; verify `git status --short` is clean and `git log -1 --oneline` shows the commit.
+
+## Workflow follow-up
+
+- Review the change and archive it with `/openspec-archive-change` (or `openspec archive build-wave-race-86`) after the user accepts the MVP.
+- Later phases add `AndroidTouchSource`, `MobilePlatformServices`, Windows and Android build scripts without editing `Race/`, `Courses/`, `AI/` or `Stunt/`.
