@@ -754,3 +754,35 @@ itself instead of asking the user. Format per entry:
   per-course "Land:" lines; specs/courses-and-water/spec.md "Open practice and stunt
   area" (islands) and "Course orientation variants" (mirroring MUST flip land).
 - **Task:** 4.1–4.7 gate fix
+
+## 2026-12-26 19:20 — Soundtrack-sticker reference image missing on disk
+- **Question:** Task 5.1 and design/reference-index.md name
+  `design/references/wave-race-64-20261208-soundtrack-stickers.jpg`, but no file with that
+  name exists in design/references/. Which images carry the rider color-blocking reference?
+- **Decision:** `design/references/stunts.jpg` IS the soundtrack sticker sheet (the
+  PCCG-00425 "Wave Race 64 Original Soundtrack" cover with eight rider/jetski stickers),
+  so it fills the sticker role; `n64_waverace_label.jpg` fills the label role. The four
+  hull schemes and four rider color/pose designs are derived from those two images only
+  (plus the four sticker-adjacent pose ideas: standing, leaning, crouching, trick).
+  No blocker: both required roles are covered by files that exist.
+- **Source:** file listing of design/references/ (no *sticker* file); stunts.jpg cover
+  text "ウエーブレース64 オリジナルサウンドトラック ©1996,1997 Nintendo / PONY CANYON PCCG-00425";
+  design/reference-index.md §3.
+- **Task:** 5.1
+
+## 2026-12-26 19:20 — Rider mesh colors and poses per rider id
+- **Question:** RiderDefinition names the four riders (Kai/Mira/Rex/Sunny) and pairs them
+  with hull schemes in comments, but the art spec only demands "distinct helmet shapes,
+  suit colors and standing/leaning poses". Which concrete colors/poses per rider?
+- **Decision:** Pair by hull scheme and read colors from the stunts.jpg stickers:
+  Kai (id 1, white/red hull) = green helmet + orange suit, upright stance (label rider);
+  Mira (id 2, blue/purple hull) = teal helmet + purple suit, forward lean (sticker 1/6);
+  Rex (id 3, dark/checkered hull) = white/checkered full-face helmet + green suit,
+  crouch (stickers 3/7); Sunny (id 4, red/yellow hull) = yellow helmet + red suit with
+  yellow trim, standing pose (sticker 2/8). Hull two-tone: body color + deck/accent
+  color; dark/checkered uses black/white side checker instead of a second tone.
+  Meshes bake the colors as vertex colors (no separate materials in 5.1; the material
+  pass and art-bible are tasks 5.3/5.4).
+- **Source:** specs/art-assets/spec.md "Reference-image-based jetskis and riders";
+  design.md Decision §5; design/references/stunts.jpg stickers; RiderDefinition.cs roster.
+- **Task:** 5.1

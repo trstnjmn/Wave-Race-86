@@ -451,3 +451,27 @@ Rules:
   8 courses = 64 variant checks plus the open Dolphin Park area in all 4 orientations
   (spec "Validator covers both"); each variant passes the full body-rule set.
   No spec conflict.
+
+## 5.1 — Jetski hull and rider body color blocking from references
+- **Query:** Wave Race 64 jetski rider colors four riders green helmet Kawasaki jetski design
+- **Sources:** https://giantbomb.com/wiki/Games/Wave_Race_64 ,
+  http://obsoletegamer.com/wave-race-64 ,
+  https://retrogamespace.com/games/wave-race-64
+- **Findings:**
+  1. WR64 ships exactly four rider/watercraft pairs, each rider tied to his/her own
+     machine ("four riders/watercraft to choose from, each with their own unique stats");
+     per-rider color blocking is the readable identity ("Ryota Hayami wearing blue and
+     green", "Ayumi Stewart pink and white") — supports our 1:1 hull↔rider pairing
+     (RiderDefinition ids 1–4 ↔ hull schemes) and distinct suit colors per rider.
+  2. The watercraft differ per rider in handling/acceleration/grip/collision stability/
+     max speed (Obsolete Gamer) — the machine's look is part of the rider identity, so a
+     distinct two-tone hull scheme per rider matches the reference grammar.
+  3. N64-era polygonal look: low-poly faceted hulls and riders with saturated flat color
+     regions (RetroGameSpace screenshot description) — confirms the faceted flat-shaded
+     build strategy of design.md Decision §5.
+- **Applied:** MeshGenerator builds 4 hulls (white/red, blue/purple, dark/checkered,
+  red/yellow) and 4 rider bodies with distinct helmets/suits/poses; rider↔hull pairing
+  follows RiderDefinition.DefaultRoster (Kai white/red, Mira blue/purple, Rex
+  dark/checkered, Sunny red/yellow). Reference color blocking read from
+  design/references/stunts.jpg (soundtrack sticker sheet, 8 rider stickers) and
+  design/references/n64_waverace_label.jpg. No logos/decals copied. No spec conflict.
