@@ -40,6 +40,9 @@ public static class WaveRace86SelfTest
         // Task 1.5: the input action asset loads and the abstraction is wired.
         CheckInputAsset();
 
+        // Task 2.1: pure race rules (buoy passes, power, misses, laps, Course Out).
+        CheckRaceState();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -175,6 +178,133 @@ public static class WaveRace86SelfTest
         {
             UnityEngine.Object.DestroyImmediate(navGO);
         }
+    }
+
+    /// <summary>Task 2.1: RaceState pure race rules per specs/race-rules/spec.md.
+    /// Side rule from the manual (page-05.jpg "Route Buoy"): correct red pass = buoy on
+    /// the craft's LEFT, correct yellow pass = buoy on the craft's RIGHT; the spec
+    /// scenario "Wrong yellow pass" discrepancy is logged in design/assumptions-log.md.</summary>
+    private static void CheckRaceState()
+    {
+        RaceState state = new RaceState();
+        Check("New RaceState starts at power 0 / 0 misses / 0 laps",
+            state.Power == 0 && state.MissCount == 0 && state.LapsCompleted == 0);
+        Check("New RaceState outcome is Racing", state.Outcome == RaceOutcome.Racing);
+
+        // Scenario "Correct red pass": buoy on the craft's left side.
+        state.RegisterBuoyPass(BuoyKind.Red, BuoySide.Left);
+        Check("Correct red pass is not a Miss", state.MissCount == 0);
+        Check("Correct red pass raises power to 1", state.Power == 1);
+
+        // Wrong red pass: buoy on the craft's right side.
+        state.RegisterBuoyPass(BuoyKind.Red, BuoySide.Right);
+        Check("Wrong red pass counts as a Miss", state.MissCount == 1);
+        Check("Miss resets engine power to 0", state.Power == 0);
+
+        // Correct yellow pass: buoy on the craft's right side (craft passes left of it).
+        state.RegisterBuoyPass(BuoyKind.Yellow, BuoySide.Right);
+        Check("Correct yellow pass is not a Miss", state.MissCount == 1);
+        Check("Correct yellow pass raises power to 1", state.Power == 1);
+
+        // Wrong yellow pass: buoy on the craft's left side (see assumptions-log 2.1).
+        state.RegisterBuoyPass(BuoyKind.Yellow, BuoySide.Left);
+        Check("Wrong yellow pass counts as a Miss", state.MissCount == 2);
+        Check("Wrong yellow pass resets power", state.Power == 0);
+
+        // Scenario "Reach MAX power": five consecutive correct passes from level 0.
+        RaceState max = new RaceState();
+        for (int i = 0; i < Constants.MaxPower; i++)
+        {
+            bool red = i % 2 == 0;
+            max.RegisterBuoyPass(red ? BuoyKind.Red : BuoyKind.Yellow,
+                red ? BuoySide.Left : BuoySide.Right);
+        }
+        Check("Five correct passes reach MAX power",
+            max.Power == Constants.MaxPower && max.IsMaxPower);
+        max.RegisterBuoyPass(BuoyKind.Red, BuoySide.Left);
+        Check("Power stays at MAX on further correct passes",
+            max.Power == Constants.MaxPower && max.MissCount == 0);
+
+        // Scenario "Fifth miss": disqualification with a RETIRE result and 0 points.
+        RaceState dq = new RaceState();
+        for (int i = 0; i < Constants.MissLimit - 1; i++)
+        {
+            dq.RegisterBuoyPass(BuoyKind.Red, BuoySide.Right); // wrong side = Miss
+        }
+        Check("Four misses do not disqualify",
+            !dq.IsDisqualified && dq.Outcome == RaceOutcome.Racing && dq.MissCount == 4);
+        dq.RegisterBuoyPass(BuoyKind.Red, BuoySide.Right);
+        Check("Fifth miss disqualifies (RETIRE)",
+            dq.IsDisqualified && dq.Outcome == RaceOutcome.Retired);
+        Check("Disqualified racer scores 0 points", dq.ComputePoints() == 0);
+        dq.RegisterBuoyPass(BuoyKind.Red, BuoySide.Left); // race over: ignored
+        Check("Passes after disqualification are ignored",
+            dq.Power == 0 && dq.MissCount == Constants.MissLimit);
+
+        // Laps: 3 by default, configurable to 4 or more.
+        RaceState laps = new RaceState();
+        Check("Default lap count is 3", laps.LapCount == Constants.LapCount);
+        laps.RegisterLap();
+        laps.RegisterLap();
+        Check("Two laps keep the race running",
+            laps.LapsCompleted == 2 && laps.Outcome == RaceOutcome.Racing);
+        laps.RegisterLap();
+        Check("Third lap finishes the race",
+            laps.LapsCompleted == 3 && laps.Outcome == RaceOutcome.Finished);
+        laps.RegisterLap();
+        Check("Laps after the finish are ignored", laps.LapsCompleted == 3);
+        RaceState longRace = new RaceState(4);
+        for (int i = 0; i < 3; i++)
+        {
+            longRace.RegisterLap();
+        }
+        Check("Configurable 4-lap race still running after 3 laps",
+            longRace.Outcome == RaceOutcome.Racing);
+        longRace.RegisterLap();
+        Check("4-lap race finishes on the 4th lap", longRace.Outcome == RaceOutcome.Finished);
+
+        // Scenario "Return in time": outside ticks then inside cancels the counter.
+        RaceState courseOut = new RaceState();
+        for (int i = 0; i < Constants.CourseOutCount - 1; i++)
+        {
+            courseOut.TickCourseOut(false);
+        }
+        Check("Four outside ticks do not retire",
+            courseOut.Outcome == RaceOutcome.Racing && courseOut.CourseOutCount == 4);
+        courseOut.TickCourseOut(true);
+        Check("Returning inside cancels the Course Out counter",
+            courseOut.CourseOutCount == 0 && !courseOut.IsOutside
+            && courseOut.Outcome == RaceOutcome.Racing);
+
+        // Scenario "Fail to return": the 5th count retires with 0 points.
+        for (int i = 0; i < Constants.CourseOutCount; i++)
+        {
+            courseOut.TickCourseOut(false);
+        }
+        Check("Fifth outside count retires the racer",
+            courseOut.Outcome == RaceOutcome.Retired);
+        Check("Course Out retire scores 0 points", courseOut.ComputePoints() == 0);
+
+        // Finish order and points (design.md Decision 3; circuit tables: task 2.2).
+        RaceState podium = new RaceState();
+        podium.RacerId = 7;
+        for (int i = 0; i < 3; i++)
+        {
+            podium.RegisterLap();
+        }
+        podium.ApplyFinishOrder(new int[] { 3, 7, 1, 2 }); // racer 7 finishes 2nd
+        Check("Finish order is recorded", podium.FinishOrder.Length == 4);
+        Check("Racer position comes from the finish order", podium.FinishPosition == 2);
+        Check("Second place awards 4 points", podium.ComputePoints() == 4);
+        RaceState third = new RaceState();
+        third.RacerId = 1;
+        for (int i = 0; i < 3; i++)
+        {
+            third.RegisterLap();
+        }
+        third.ApplyFinishOrder(new int[] { 3, 7, 1, 2 }); // racer 1 finishes 3rd
+        Check("Third place awards 2 points",
+            third.FinishPosition == 3 && third.ComputePoints() == 2);
     }
 
     /// <summary>Headless fake input source for MenuNav logic tests.</summary>

@@ -94,3 +94,24 @@ Rules:
 - **Applied:** gamepad bindings A=buttonSouth (Trick+Submit), B=buttonEast (Cancel),
   Start=start (Pause), LB/RB=buttonLeft/buttonRight (Prev/NextTab); keyboard per
   design §7 (arrows/WASD, Space, Escape, Enter). No spec change.
+
+## 2.1 — Buoy passage sides, power/miss and Course Out rules
+- **Query:** Wave Race 64 buoy rules red buoy right yellow buoy left power meter miss
+  disqualify; Wave Race 64 course out pink buoys leave course count disqualified
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (scan `design/references/manual/page-05.jpg`), https://en.wikipedia.org/wiki/Wave_Race_64,
+  https://nexwavegames.eu/en/blogs/wave-race-64-n64-golven-boeien-sunset-bay
+- **Findings:**
+  1. Manual p.5 "Route Buoy": "Make sure to pass to the right of a red buoy, and left of
+     a yellow buoy." A correct red pass therefore leaves the buoy on the craft's LEFT side
+     (craft goes right of the buoy) and a correct yellow pass leaves it on the craft's
+     RIGHT side — matching spec scenario "Correct red pass". Spec scenario "Wrong yellow
+     pass" as written (buoy on right = Miss) describes the manual's CORRECT yellow side;
+     inconsistency logged in assumptions-log.md.
+  2. Manual p.5 "Engine Power"/"Miss": correct pass +1 level (max 5, MAX POWER), a Miss
+     resets power to zero, five Misses disqualify — matches Constants and the spec.
+  3. Manual p.5 "Course Out": leaving the pink perimeter starts the Course Out counter;
+     failing to return within five counts retires the racer — matches Constants.CourseOutCount.
+- **Applied:** `RaceState.RegisterBuoyPass` maps Red→correct on `BuoySide.Left` and
+  Yellow→correct on `BuoySide.Right` (side = side of the craft the buoy was on);
+  no spec change, scenario discrepancy logged in assumptions-log.md (task 2.1).

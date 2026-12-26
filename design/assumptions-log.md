@@ -149,3 +149,22 @@ itself instead of asking the user. Format per entry:
 - **Source:** user choice on the risk-review decision card (2026-12-26); design.md
   Decisions §4; specs/courses-and-water/spec.md "Low-poly water surface".
 - **Task:** 3.1, 3.2 (applies to the G3 gate)
+
+## 2026-12-26 14:19 — Buoy side rule: spec scenario "Wrong yellow pass" vs manual
+- **Question:** `specs/race-rules/spec.md` requires "Red buoys SHALL be passed on the right
+  and yellow buoys on the left". Scenario "Correct red pass" (buoy on craft's left =
+  correct) matches the manual, but scenario "Wrong yellow pass" (buoy on craft's right =
+  Miss) describes the manual's CORRECT yellow side. The two scenarios cannot both hold
+  under a red≠yellow rule. Which side rule does `RaceState.RegisterBuoyPass` implement?
+- **Decision:** The manual rule wins (spec Purpose: rules are "derived from the reference
+  manual"): the craft passes to the RIGHT of a red buoy (buoy on craft's left) and to the
+  LEFT of a yellow buoy (buoy on craft's right). So `BuoySide.Left` is correct for Red and
+  `BuoySide.Right` for Yellow; scenario "Wrong yellow pass" is treated as a typo for
+  "buoy on its LEFT side". Self-tests cover all four kind×side combinations, so the manual
+  rule and scenario "Correct red pass" are both exercised; scenario "Wrong yellow pass" as
+  written is intentionally not asserted.
+- **Source:** `design/references/manual/page-05.jpg` ("Route Buoy": "pass to the right of
+  a red buoy, and left of a yellow buoy"); https://en.wikipedia.org/wiki/Wave_Race_64;
+  https://nexwavegames.eu/en/blogs/wave-race-64-n64-golven-boeien-sunset-bay;
+  `openspec/changes/build-wave-race-86/specs/race-rules/spec.md` (scenarios).
+- **Task:** 2.1 (also relevant to 2.3 BuoyPassage adapter and 4.x AI buoy sides)
