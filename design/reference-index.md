@@ -102,6 +102,38 @@ Import workflow for the local AI: pick individual `.fbx`/`.dae`/`.png`/`.mat`
 files, copy them into `Assets/WaveRace86/Art/...`, let Unity generate `.meta`
 files, and check for compile errors with a headless Unity run.
 
+## 6. Course ↔ music ↔ image crosswalk
+
+The specs use **original course IDs** (`coral-bay`, `amber-bay`, `harbor-blue`,
+`neon-city`, `fortress-reef`, `mirror-lake`, `palm-atoll`, `frost-coast`,
+`dolphin-park`) because exact Wave Race 64 course names must not be shipped.
+This table is the translation from the reference material to those IDs, so a
+local model knows which map and which recovered track belongs to which course.
+The reference course names are **design hints only**, not shipped names.
+
+| Our course ID | Reference course (hint) | Map / art images in `design/references/` | Recovered music |
+|---|---|---|---|
+| `coral-bay` | Sunny Beach | `Sunny Beach (Normal).png`, `Sunny Beach (Hard).png`, `suny_beach.jpg`, `course-maps/suny beach course.png` | `02_sunny_beach.mp3` |
+| `amber-bay` | Sunset Bay | `Sunset Bay (Normal)\n\n.png` (filename contains two embedded newlines), `Sunset Bay (Hard).png`, `sunse_bay.jpg`, `course-maps/sunset bay course.png` | `05_sunset_bay.mp3` |
+| `harbor-blue` | Port Blue | `Port Blue (Normal).png`, `Port Blue (Hard).png`, `port_blue.png` | `02_sunny_beach.mp3` (reuse) |
+| `neon-city` | Twilight City | `Twilight City (Hard).png`, `twiight_city.png` (no Normal map) | `04_twilight_city.mp3` |
+| `fortress-reef` | Marine Fortress | `Marine Fortress (Normal).png`, `Marine Fortress (Hard).png`, `marine_fortress.jpg` | `04_twilight_city.mp3` (reuse) |
+| `mirror-lake` | Drake Lake | `Drake Lake (Normal).png`, `Drake Lake (Hard).png`, `drake_lake.jpg` | `03_dolphin_park.mp3` |
+| `palm-atoll` | Southern Island | `Southern Island (Normal).png`, `Southern Island (Hard).png`, `souther_island.png` | `02_sunny_beach.mp3` (reuse) |
+| `frost-coast` | Glacier Coast | `glacier_coast.png` (no Normal/Hard map) | `06_glacier_coast.mp3` |
+| `dolphin-park` | Dolphin Park (practice) | `stunts.jpg` for mood/poses (no course map) | `03_dolphin_park.mp3` |
+
+Global tracks: `01_title_wave_racer.mp3` → title/menu, `option.mp3` → Options,
+`victory.mp3` → results. Buoy icons (`boje links.png`, `boje_rechts.png`),
+`n64_waverace_label.jpg` and the soundtrack-sticker JPG apply to all courses.
+
+There are only **6 race tracks for 9 courses**, so reuse (marked above) or the
+procedural audio fallback is required. The old project's music mapping was
+distance-based ("~1 km per biome") for an endless runner; this table adapts it
+to circuit courses. It is a reference-catalog recommendation, not a spec
+requirement: `courses-and-water/spec.md` fixes the course count and identities,
+`hud-and-feedback/spec.md` fixes the BGM/SFX behavior.
+
 ## Legal note
 
 Nintendo / Kawasaki names, logos, characters, music and exact course artwork are

@@ -22,6 +22,22 @@ Project skills under `.agents/skills/` implement this in OpenCode
 (`/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`).
 All artifacts are written in English; keep SHALL/MUST keywords in English.
 
+## Git workflow (OpenChamber)
+
+The user reviews and merges in **OpenChamber**. Never commit implementation work
+directly to `main`.
+
+- Before implementing any new feature or OpenSpec change, create a dedicated branch:
+  `git switch -c feature/<change-name>` (kebab-case, e.g. `feature/build-wave-race-86`).
+- For work inside an ongoing change, one branch per feature or task group is fine:
+  `feature/<change-name>-<short-topic>` (e.g. `feature/build-wave-race-86-water`).
+- Commit after each green task on that branch (headless self-test passed) and push it
+  with `git push -u origin <branch>`; merging is left to the user in OpenChamber.
+- If a session starts on `main`, create the branch **as the first action** before any
+  file edits. If the feature branch already exists, continue on it.
+- Setup/documentation-only edits explicitly requested by the user (AGENTS.md,
+  `openspec/config.yaml`, `design/reference-index.md`) may go directly to `main`.
+
 ## Repository layout
 
 - `Assets/` — Unity project (created by the implementation tasks)
