@@ -29,3 +29,11 @@ Rules:
 - **Sources:** n/a
 - **Findings:** n/a
 - **Applied:** no change; specs already definitive.
+
+## 1.2 — Add Input System, Cinemachine, Test Framework packages (tooling)
+- **Query:** skipped — pure tooling/build task (UPM package installation via
+  `unity pipeline install` / `unity command package add`), no Wave Race 64
+  gameplay topic involved.
+- **Sources:** n/a
+- **Findings:** n/a
+- **Applied:** no change; specs already definitive.

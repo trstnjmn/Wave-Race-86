@@ -27,3 +27,23 @@ itself instead of asking the user. Format per entry:
   project (e.g. `.git`, IDE files) is copied.
 - **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 1.1; design.md Decisions §1.
 - **Task:** 1.1
+
+## 2026-12-26 13:25 — Cinemachine version selection
+- **Decision:** added `com.unity.cinemachine` without a pinned version
+  (`unity command package add --name com.unity.cinemachine`), letting the
+  registry pick the latest compatible release (resolved to 3.1.8 for Unity
+  6000.3.31f1). `com.unity.inputsystem` (1.20.2) and `com.unity.test-framework`
+  (1.6.0) were already present from the task 1.1 bootstrap and were skipped.
+  `com.unity.pipeline` 1.2.0 was added by `unity pipeline install` as the task
+  specifies; manifest was never hand-edited.
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 1.2; design.md
+  Decisions §1.
+- **Task:** 1.2
+
+## 2026-12-26 13:25 — unity-pipeline skill folders from pipeline install
+- **Decision:** `unity pipeline install` created `.github/skills/unity-pipeline/`
+  and `.opencode/skills/unity-pipeline/` (agent skill docs shipped with the
+  Pipeline package). They are a direct result of the task's mandated command,
+  not hand-authored, so they are committed with task 1.2 to keep the tree clean.
+- **Source:** observed filesystem change after `unity pipeline install --project-path .`.
+- **Task:** 1.2
