@@ -18,9 +18,9 @@
 // - specs/race-rules/spec.md "Red and yellow buoy passage": Red = pass right,
 //   Yellow = pass left; ExpectedSide below mirrors RaceState.IsCorrectSide.
 //
-// Orientation variants (CourseVariant/ApplyOrientation, task 4.5) and
-// Normal/Hard DifficultyVariant (task 4.6) are NOT part of this data model
-// yet; 4.1 authors the single base dataset per course.
+// Orientation variants (CourseVariant/ApplyOrientation) are implemented by
+// task 4.5 on top of this base dataset (design.md Decision 11); the Normal/Hard
+// DifficultyVariant (task 4.6) is NOT part of the data model yet.
 
 using System;
 using System.Collections.Generic;
@@ -50,6 +50,21 @@ namespace WaveRace86
         Mine,
         IceBlock,
         Crate,
+    }
+
+    /// <summary>
+    /// Course orientation variant (design.md Decision 11, task 4.5): Standard,
+    /// Mirrored (X flip), Reversed (loop driven backwards) and MirroredReversed
+    /// (mirror first, then reverse). Expert/Reverse runs the 8 championship
+    /// courses in <see cref="Reversed"/>; records are keyed by
+    /// (courseId, variant) at save time.
+    /// </summary>
+    public enum CourseVariant
+    {
+        Standard,
+        Mirrored,
+        Reversed,
+        MirroredReversed,
     }
 
     /// <summary>One route buoy in passing order (Red = pass right, Yellow = pass left).</summary>
@@ -223,6 +238,164 @@ namespace WaveRace86
                 length += (b - a).magnitude;
             }
             return length;
+        }
+
+        /// <summary>
+        /// Transformed runtime copy for this orientation (design.md Decision 11,
+        /// task 4.5). Mirror negates X on waypoints, buoys, boundary polygon,
+        /// land polygons, obstacles, wave zones and wave origin/wind (buoy kinds
+        /// and pass-side rules stay unchanged); reverse keeps the start gate
+        /// anchored at Waypoints[0], reverses the waypoint/buoy traversal order,
+        /// re-points the gate along the new first leg and swaps Red/Yellow buoy
+        /// kinds so "red = pass right" still holds when the loop is driven
+        /// backwards. MirroredReversed mirrors first, then reverses. The source
+        /// asset is never modified; transformed copies reset BestLapSeconds
+        /// (records are keyed by (courseId, variant) at save time).
+        /// </summary>
+        public CourseDefinition ApplyOrientation(CourseVariant variant)
+        {
+            CourseDefinition copy = DeepCopy();
+            switch (variant)
+            {
+                case CourseVariant.Standard:
+                    break;
+                case CourseVariant.Mirrored:
+                    MirrorX(copy);
+                    break;
+                case CourseVariant.Reversed:
+                    ReverseTraversal(copy);
+                    break;
+                case CourseVariant.MirroredReversed:
+                    MirrorX(copy);
+                    ReverseTraversal(copy);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(variant), variant,
+                        "Unknown course orientation variant.");
+            }
+            if (variant != CourseVariant.Standard)
+            {
+                copy.BestLapSeconds = 0f;
+            }
+            return copy;
+        }
+
+        // Field-by-field copy so variants never share mutable lists with the
+        // loaded asset. WavePreset stays a shared reference (immutable asset).
+        private CourseDefinition DeepCopy()
+        {
+            CourseDefinition copy = ScriptableObject.CreateInstance<CourseDefinition>();
+            copy.CourseId = CourseId;
+            copy.DisplayName = DisplayName;
+            copy.IsLapCourse = IsLapCourse;
+            copy.Waypoints = new List<Vector2>(Waypoints);
+            copy.Buoys = new List<CourseBuoy>(Buoys);
+            copy.BoundaryPolygon = new List<Vector2>(BoundaryPolygon);
+            copy.LandPolygons = new List<List<Vector2>>(LandPolygons.Count);
+            foreach (List<Vector2> land in LandPolygons)
+            {
+                copy.LandPolygons.Add(new List<Vector2>(land));
+            }
+            copy.Obstacles = new List<CourseObstacle>(Obstacles);
+            copy.WavePreset = WavePreset;
+            copy.WaveOrigin = WaveOrigin;
+            copy.WindDirection = WindDirection;
+            copy.WaveZones = new List<WaveZone>(WaveZones.Count);
+            foreach (WaveZone zone in WaveZones)
+            {
+                WaveZone zoneCopy = zone;
+                zoneCopy.Polygon = new List<Vector2>(zone.Polygon);
+                copy.WaveZones.Add(zoneCopy);
+            }
+            copy.StartGatePosition = StartGatePosition;
+            copy.StartGateDirection = StartGateDirection;
+            copy.BestLapSeconds = BestLapSeconds;
+            copy.Environment = Environment;
+            return copy;
+        }
+
+        // X-mirror of every authored point (spec "Mirrored layout"): kinds,
+        // order, radii and amplitude scales stay as authored.
+        private static void MirrorX(CourseDefinition copy)
+        {
+            for (int i = 0; i < copy.Waypoints.Count; i++)
+            {
+                copy.Waypoints[i] = new Vector2(-copy.Waypoints[i].x, copy.Waypoints[i].y);
+            }
+            for (int i = 0; i < copy.Buoys.Count; i++)
+            {
+                CourseBuoy buoy = copy.Buoys[i];
+                buoy.Position = new Vector2(-buoy.Position.x, buoy.Position.y);
+                copy.Buoys[i] = buoy;
+            }
+            for (int i = 0; i < copy.BoundaryPolygon.Count; i++)
+            {
+                copy.BoundaryPolygon[i] = new Vector2(-copy.BoundaryPolygon[i].x, copy.BoundaryPolygon[i].y);
+            }
+            foreach (List<Vector2> land in copy.LandPolygons)
+            {
+                for (int i = 0; i < land.Count; i++)
+                {
+                    land[i] = new Vector2(-land[i].x, land[i].y);
+                }
+            }
+            for (int i = 0; i < copy.Obstacles.Count; i++)
+            {
+                CourseObstacle obstacle = copy.Obstacles[i];
+                obstacle.Position = new Vector2(-obstacle.Position.x, obstacle.Position.y);
+                copy.Obstacles[i] = obstacle;
+            }
+            foreach (WaveZone zone in copy.WaveZones)
+            {
+                for (int i = 0; i < zone.Polygon.Count; i++)
+                {
+                    zone.Polygon[i] = new Vector2(-zone.Polygon[i].x, zone.Polygon[i].y);
+                }
+            }
+            copy.WaveOrigin = new Vector2(-copy.WaveOrigin.x, copy.WaveOrigin.y);
+            copy.WindDirection = new Vector2(-copy.WindDirection.x, copy.WindDirection.y);
+            copy.StartGatePosition = new Vector2(-copy.StartGatePosition.x, copy.StartGatePosition.y);
+            copy.StartGateDirection = new Vector2(-copy.StartGateDirection.x, copy.StartGateDirection.y);
+        }
+
+        // Backwards traversal with the start gate as anchor: the gate is the
+        // physical Start/Finish structure, so the loop is re-ordered as
+        // [W0, W(n-1), ..., W1] (a literal List.Reverse would move the gate to
+        // W(n-1) and break the validator's gate/first-leg rules). Buoys are
+        // re-ordered the same way and their kinds swapped: an even, Red-first
+        // alternating sequence stays Red-first alternating, and "red = pass
+        // right" keeps holding when the loop runs backwards. Wave origin/wind
+        // stay as authored (course-layouts.md "Course orientation variants").
+        private static void ReverseTraversal(CourseDefinition copy)
+        {
+            int n = copy.Waypoints.Count;
+            if (n >= 2)
+            {
+                List<Vector2> reversed = new List<Vector2>(n);
+                for (int i = 0; i < n; i++)
+                {
+                    reversed.Add(copy.Waypoints[(n - i) % n]);
+                }
+                copy.Waypoints = reversed;
+
+                // The arrow now points the other way around the loop: align it
+                // with the new first leg (validator: within 20° of it).
+                Vector2 firstLeg = copy.Waypoints[1] - copy.Waypoints[0];
+                if (firstLeg.sqrMagnitude > 1e-6f)
+                {
+                    copy.StartGateDirection = firstLeg.normalized;
+                }
+            }
+
+            int m = copy.Buoys.Count;
+            List<CourseBuoy> reversedBuoys = new List<CourseBuoy>(m);
+            for (int j = 0; j < m; j++)
+            {
+                CourseBuoy buoy = copy.Buoys[m - 1 - j];
+                buoy.Kind = buoy.Kind == BuoyKind.Red ? BuoyKind.Yellow : BuoyKind.Red;
+                reversedBuoys.Add(buoy);
+            }
+            copy.Buoys = reversedBuoys;
         }
     }
 }

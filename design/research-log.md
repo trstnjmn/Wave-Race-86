@@ -379,3 +379,31 @@ Rules:
   steering-mistake rate (Expert lowest), correct-side buoy aiming in `Scripts/AI/
   WaypointFollower.cs` (red → pass point right of the buoy, yellow → left), and the spec's fair
   rubberband (≤ +2 m/s beyond a 100 m player gap, never above 26 m/s, no teleporting).
+
+## 4.5 — Course orientation variants (reverse vs. mirror, buoy pass-side rule)
+- **Queries:** "Wave Race 64 course map buoy arrows direction race backwards reverse mode"
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://en.wikipedia.org/wiki/Wave_Race_64 (difficulty/mode overview),
+  https://gamefaqs.gamespot.com/n64/199278-wave-race-64/reviews/174533 (contemporary review)
+- **Findings:**
+  1. Manual (Route Buoy): "pass to the right of a red buoy, and left of a yellow buoy" — the
+     pass-side rule is bound to the buoy COLOR, not to a fixed map side. When the loop is run
+     backwards the craft meets every buoy from the opposite side (the inside of the loop swaps
+     sides relative to travel direction), so keeping "red = pass right" physically meaningful
+     requires swapping the Red/Yellow kinds when reversing. This is exactly the spec rationale
+     ("swap red/yellow buoy kinds so the pass-side rule still holds").
+  2. Wikipedia + review: "Reverse" is a distinct mode — "they're not simply mirrored versions of
+     the original ones, you actually play the courses in reverse" — and it runs the 8 Expert
+     courses. Mirroring (X flip) and reversing (opposite direction) are therefore different
+     transformations; MirroredReversed applies both, matching the user's 4-variant request and
+     design.md Decision 11.
+  3. Review/manual (difficulty gating): Reverse is unlocked by clearing Expert and uses the same
+     8-course circuit — backs the spec "Expert / Reverse SHALL run its 8 courses in the Reversed
+     orientation" (wiring stays a task 6.x concern; 4.5 only provides the transformation).
+- **Applied:** `CourseVariant` (Standard/Mirrored/Reversed/MirroredReversed) and
+  `CourseDefinition.ApplyOrientation()`: mirror negates X on waypoints/buoys/boundary/land/
+  obstacles/wave zones/wave origin/wind/gate (kinds unchanged per spec "Mirrored layout");
+  reverse keeps the start gate anchored, reverses waypoint+buoy order, recomputes the gate
+  direction along the new first leg (flipped circulation) and swaps Red/Yellow kinds;
+  MirroredReversed mirrors first, then reverses. `CourseLibrary.Get(id, variant)` caches the
+  transformed copies. No spec conflict.

@@ -658,3 +658,39 @@ itself instead of asking the user. Format per entry:
 - **Source:** `specs/ai-opponents/spec.md` (all five requirements); `specs/race-rules/spec.md`
   (buoy sides, power); design.md Decisions 2/3; research-log 4.4; assumptions-log 2.4/3.4.
 - **Task:** 4.4
+
+## 2026-12-26 17:48 — Task 4.5: orientation transformation details (gate anchoring, gate-direction flip, record reset)
+- **Decision:**
+  1. **Reversed keeps the start gate anchored.** "Reverse waypoint order" is implemented as
+     reversing the closed-loop traversal order with the gate as anchor: `newW[i] = W[(n − i) mod n]`
+     (i.e. [W0, W(n−1), …, W1]). Rationale: the gate is the physical Start/Finish structure and
+     CourseValidator requires `StartGatePosition == Waypoints[0]` plus a gate direction within 20°
+     of the first leg. A literal `List.Reverse()` would move the gate to W(n−1) and break both
+     invariants; the user's "courses in reverse" (research-log 4.5) means same start, opposite
+     direction.
+  2. **"Flip the start-gate direction" = recompute along the new first leg**
+     `(W(n−1) − W0).normalized` — the arrow now points the other way around the loop (the signed
+     area / circulation of the waypoint loop flips sign). A literal `−direction` would generally not
+     align with the new first leg and would fail the validator's 20° gate/leg check.
+  3. **Red/Yellow swap with order reversal**: reversed buoys = `B(n−1−j)` with kinds swapped. For an
+     even, Red-first alternating sequence (validator-enforced) this yields another Red-first
+     alternating sequence, and it keeps "red = pass right" physically consistent when the loop is
+     run backwards (the inside of the loop swaps sides relative to travel direction — research-log
+     4.5, manual Route Buoy rule).
+  4. **`BestLapSeconds` resets to 0 on transformed copies.** One asset backs all 4 variants, so a
+     copied best lap would be the wrong variant's record; ranked records are keyed by
+     `(courseId, variant)` in SaveService (tasks 6.4/6.9). Validator only requires ≥ 0.
+  5. **`ApplyOrientation(Standard)` returns a deep copy** (uniform "caller owns the result"
+     contract); `CourseLibrary.Get(id, Standard)` returns the shared asset itself (no transform
+     needed). The source asset is never modified by any variant.
+  6. **MirroredReversed = mirror first, then reverse** — design.md Decision 11 ("then mirror first
+     when combined") and course-layouts.md ("apply mirroring first, then reversing") agree.
+  7. **Open area (dolphin-park)**: reversing is a no-op on the empty waypoint/buoy lists and leaves
+     the (unused) gate as authored; mirroring still flips boundary/land/zones/wave origin/wind.
+  8. **Wave origin/wind**: mirrored → both X components negated (spec "Mirroring MUST flip … wave
+     origin/wind"; magnitude stays ~1 so the normalized-wind check holds); reversed → unchanged
+     ("wave origin/wind stay as authored", course-layouts.md).
+- **Source:** `specs/courses-and-water/spec.md` "Course orientation variants"; design.md Decision
+  11; design/course-layouts.md "Course orientation variants (user decision)"; CourseValidator
+  invariants (4.1/4.2); research-log 4.5.
+- **Task:** 4.5

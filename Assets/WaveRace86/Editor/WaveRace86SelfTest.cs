@@ -86,6 +86,13 @@ public static class WaveRace86SelfTest
         // never above 26 m/s, stability-scaled collisions and no teleporting.
         CheckAiRacers();
 
+        // Task 4.5: course orientation variants — Standard/Mirrored/Reversed/
+        // MirroredReversed transforms (X flip on all geometry, gate-anchored
+        // reversal with Red/Yellow swap and gate re-point), CourseLibrary
+        // variant caching, and every transformed copy still passes
+        // CourseValidator (4 orientations × 9 assets).
+        CheckOrientationVariants();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -1912,6 +1919,324 @@ public static class WaveRace86SelfTest
         }
         UnityEngine.Object.DestroyImmediate(go);
         return starts;
+    }
+
+    // ---------- task 4.5: course orientation variants ----------
+
+    // Acceptance (specs/courses-and-water "Course orientation variants"):
+    // - Standard is an identical deep copy (source asset never modified);
+    // - Mirrored negates X on waypoints, buoys, boundary, land, obstacles,
+    //   wave zones, wave origin/wind and gate — kinds/order unchanged;
+    // - Reversed keeps the gate anchored at Waypoints[0], re-points the gate
+    //   along the new first leg, reverses waypoint/buoy order with Red/Yellow
+    //   kinds swapped, leaves world geometry (boundary/land/obstacles/zones/
+    //   wave origin/wind) as authored;
+    // - MirroredReversed = mirror first, then reverse;
+    // - every transformed copy of every asset still passes CourseValidator;
+    // - CourseLibrary.Get(id, variant) caches the transformed copies and
+    //   returns the shared asset for Standard.
+    private static void CheckOrientationVariants()
+    {
+        CourseLibrary.ClearCache();
+        IReadOnlyList<CourseDefinition> courses = CourseLibrary.All;
+        Check("CourseLibrary loads all 9 course assets", courses.Count == 9);
+
+        CourseVariant[] variants =
+        {
+            CourseVariant.Standard,
+            CourseVariant.Mirrored,
+            CourseVariant.Reversed,
+            CourseVariant.MirroredReversed,
+        };
+
+        foreach (CourseDefinition course in courses)
+        {
+            string id = course.CourseId;
+            CourseDefinition standard = course.ApplyOrientation(CourseVariant.Standard);
+            CourseDefinition mirrored = course.ApplyOrientation(CourseVariant.Mirrored);
+            CourseDefinition reversed = course.ApplyOrientation(CourseVariant.Reversed);
+            CourseDefinition combined = course.ApplyOrientation(CourseVariant.MirroredReversed);
+
+            // Standard: identical geometry, independent instance, source intact.
+            Check($"'{id}' Standard is an identical deep copy",
+                  standard != null && !ReferenceEquals(standard, course) &&
+                  SameGeometry(course, standard));
+            Check($"'{id}' Standard copy does not mutate the source",
+                  SameGeometry(course, course.ApplyOrientation(CourseVariant.Standard)));
+
+            // Mirrored: X flipped everywhere, kinds/order/radii unchanged.
+            Check($"'{id}' Mirrored flips X on all geometry",
+                  mirrored != null && IsMirrorOf(course, mirrored));
+
+            // Reversed: gate anchored, traversal flipped, kinds swapped.
+            Check($"'{id}' Reversed keeps the gate and flips traversal",
+                  reversed != null && IsReverseOf(course, reversed));
+            Check($"'{id}' Reversed resets BestLapSeconds", reversed.BestLapSeconds == 0f);
+            Check($"'{id}' Mirrored resets BestLapSeconds", mirrored.BestLapSeconds == 0f);
+
+            // MirroredReversed = mirror first, then reverse: combined must be
+            // the X-mirror of the reversed copy (same order/kinds, flipped X).
+            Check($"'{id}' MirroredReversed = mirror + reverse",
+                  combined != null && IsMirrorOf(reversed, combined));
+
+            // All four variants stay validatable by the asset gate.
+            foreach (CourseVariant variant in variants)
+            {
+                try
+                {
+                    CourseValidator.ValidateForSelfTest(
+                        course.ApplyOrientation(variant),
+                        new HashSet<string>(StringComparer.Ordinal));
+                    Check($"'{id}' {variant} passes CourseValidator", true);
+                }
+                catch (Exception e)
+                {
+                    Fail($"'{id}' {variant} passes CourseValidator — {e.Message}");
+                }
+            }
+        }
+
+        // CourseLibrary variant cache (design.md Decision 11).
+        CourseDefinition coral = CourseLibrary.Get("coral-bay");
+        Check("Get(id, Standard) returns the shared asset",
+              ReferenceEquals(CourseLibrary.Get("coral-bay", CourseVariant.Standard), coral));
+        CourseDefinition cachedMirrored = CourseLibrary.Get("coral-bay", CourseVariant.Mirrored);
+        Check("Get(id, Mirrored) is a cached X-flipped copy",
+              cachedMirrored != null && !ReferenceEquals(cachedMirrored, coral) &&
+              ReferenceEquals(cachedMirrored, CourseLibrary.Get("coral-bay", CourseVariant.Mirrored)) &&
+              IsMirrorOf(coral, cachedMirrored));
+        CourseDefinition cachedReversed = CourseLibrary.Get("coral-bay", CourseVariant.Reversed);
+        Check("Get(id, Reversed) is a cached reversed copy",
+              cachedReversed != null &&
+              ReferenceEquals(cachedReversed, CourseLibrary.Get("coral-bay", CourseVariant.Reversed)) &&
+              IsReverseOf(coral, cachedReversed));
+        Check("Get(unknown id, variant) is null",
+              CourseLibrary.Get("no-such-course", CourseVariant.Reversed) == null);
+    }
+
+    // Full-geometry equality (waypoints, buoys, boundary, land, obstacles,
+    // wave zones, wave origin/wind, gate). Used for the Standard copy check.
+    private static bool SameGeometry(CourseDefinition a, CourseDefinition b)
+    {
+        if (a.Waypoints.Count != b.Waypoints.Count ||
+            a.Buoys.Count != b.Buoys.Count ||
+            a.BoundaryPolygon.Count != b.BoundaryPolygon.Count ||
+            a.LandPolygons.Count != b.LandPolygons.Count ||
+            a.Obstacles.Count != b.Obstacles.Count ||
+            a.WaveZones.Count != b.WaveZones.Count)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Waypoints.Count; i++)
+        {
+            if (a.Waypoints[i] != b.Waypoints[i]) return false;
+        }
+        for (int i = 0; i < a.Buoys.Count; i++)
+        {
+            if (a.Buoys[i].Kind != b.Buoys[i].Kind || a.Buoys[i].Position != b.Buoys[i].Position)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < a.BoundaryPolygon.Count; i++)
+        {
+            if (a.BoundaryPolygon[i] != b.BoundaryPolygon[i]) return false;
+        }
+        for (int i = 0; i < a.LandPolygons.Count; i++)
+        {
+            if (a.LandPolygons[i].Count != b.LandPolygons[i].Count) return false;
+            for (int j = 0; j < a.LandPolygons[i].Count; j++)
+            {
+                if (a.LandPolygons[i][j] != b.LandPolygons[i][j]) return false;
+            }
+        }
+        for (int i = 0; i < a.Obstacles.Count; i++)
+        {
+            if (a.Obstacles[i].Kind != b.Obstacles[i].Kind ||
+                a.Obstacles[i].Position != b.Obstacles[i].Position ||
+                a.Obstacles[i].Radius != b.Obstacles[i].Radius)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < a.WaveZones.Count; i++)
+        {
+            if (a.WaveZones[i].Kind != b.WaveZones[i].Kind ||
+                a.WaveZones[i].Label != b.WaveZones[i].Label ||
+                !Mathf.Approximately(a.WaveZones[i].AmplitudeScale, b.WaveZones[i].AmplitudeScale) ||
+                a.WaveZones[i].Polygon.Count != b.WaveZones[i].Polygon.Count)
+            {
+                return false;
+            }
+            for (int j = 0; j < a.WaveZones[i].Polygon.Count; j++)
+            {
+                if (a.WaveZones[i].Polygon[j] != b.WaveZones[i].Polygon[j]) return false;
+            }
+        }
+        return a.WaveOrigin == b.WaveOrigin &&
+               a.WindDirection == b.WindDirection &&
+               a.StartGatePosition == b.StartGatePosition &&
+               a.StartGateDirection == b.StartGateDirection;
+    }
+
+    // True when dst is src with X negated on every point (waypoints, buoys,
+    // boundary, land, obstacles, wave zones, wave origin, wind, gate) while
+    // kinds, order, radii and amplitude scales stay unchanged.
+    private static bool IsMirrorOf(CourseDefinition src, CourseDefinition dst)
+    {
+        if (src.Waypoints.Count != dst.Waypoints.Count ||
+            src.Buoys.Count != dst.Buoys.Count ||
+            src.BoundaryPolygon.Count != dst.BoundaryPolygon.Count ||
+            src.LandPolygons.Count != dst.LandPolygons.Count ||
+            src.Obstacles.Count != dst.Obstacles.Count ||
+            src.WaveZones.Count != dst.WaveZones.Count)
+        {
+            return false;
+        }
+        for (int i = 0; i < src.Waypoints.Count; i++)
+        {
+            if (dst.Waypoints[i].x != -src.Waypoints[i].x || dst.Waypoints[i].y != src.Waypoints[i].y)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < src.Buoys.Count; i++)
+        {
+            if (dst.Buoys[i].Kind != src.Buoys[i].Kind ||
+                dst.Buoys[i].Position.x != -src.Buoys[i].Position.x ||
+                dst.Buoys[i].Position.y != src.Buoys[i].Position.y)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < src.BoundaryPolygon.Count; i++)
+        {
+            if (dst.BoundaryPolygon[i].x != -src.BoundaryPolygon[i].x ||
+                dst.BoundaryPolygon[i].y != src.BoundaryPolygon[i].y)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < src.LandPolygons.Count; i++)
+        {
+            if (src.LandPolygons[i].Count != dst.LandPolygons[i].Count) return false;
+            for (int j = 0; j < src.LandPolygons[i].Count; j++)
+            {
+                if (dst.LandPolygons[i][j].x != -src.LandPolygons[i][j].x ||
+                    dst.LandPolygons[i][j].y != src.LandPolygons[i][j].y)
+                {
+                    return false;
+                }
+            }
+        }
+        for (int i = 0; i < src.Obstacles.Count; i++)
+        {
+            if (dst.Obstacles[i].Position.x != -src.Obstacles[i].Position.x ||
+                dst.Obstacles[i].Position.y != src.Obstacles[i].Position.y ||
+                dst.Obstacles[i].Radius != src.Obstacles[i].Radius)
+            {
+                return false;
+            }
+        }
+        for (int i = 0; i < src.WaveZones.Count; i++)
+        {
+            if (dst.WaveZones[i].Kind != src.WaveZones[i].Kind ||
+                dst.WaveZones[i].Label != src.WaveZones[i].Label ||
+                !Mathf.Approximately(dst.WaveZones[i].AmplitudeScale, src.WaveZones[i].AmplitudeScale) ||
+                src.WaveZones[i].Polygon.Count != dst.WaveZones[i].Polygon.Count)
+            {
+                return false;
+            }
+            for (int j = 0; j < src.WaveZones[i].Polygon.Count; j++)
+            {
+                if (dst.WaveZones[i].Polygon[j].x != -src.WaveZones[i].Polygon[j].x ||
+                    dst.WaveZones[i].Polygon[j].y != src.WaveZones[i].Polygon[j].y)
+                {
+                    return false;
+                }
+            }
+        }
+        return dst.WaveOrigin.x == -src.WaveOrigin.x && dst.WaveOrigin.y == src.WaveOrigin.y &&
+               dst.WindDirection.x == -src.WindDirection.x && dst.WindDirection.y == src.WindDirection.y &&
+               dst.StartGatePosition.x == -src.StartGatePosition.x &&
+               dst.StartGatePosition.y == src.StartGatePosition.y &&
+               dst.StartGateDirection.x == -src.StartGateDirection.x &&
+               dst.StartGateDirection.y == src.StartGateDirection.y;
+    }
+
+    // True when dst drives src backwards: the gate stays anchored at
+    // Waypoints[0] and the gate direction re-points along the new first leg;
+    // waypoints follow newW[i] = W[(n − i) mod n]; buoys are re-ordered with
+    // Red/Yellow kinds swapped; world geometry (boundary, land, obstacles,
+    // wave zones, wave origin, wind) stays as authored.
+    private static bool IsReverseOf(CourseDefinition src, CourseDefinition dst)
+    {
+        int n = src.Waypoints.Count;
+        if (dst.Waypoints.Count != n) return false;
+        for (int i = 0; i < n; i++)
+        {
+            if (dst.Waypoints[i] != src.Waypoints[(n - i) % n]) return false;
+        }
+        if (dst.StartGatePosition != src.StartGatePosition) return false;
+        if (n >= 2)
+        {
+            Vector2 firstLeg = (dst.Waypoints[1] - dst.Waypoints[0]).normalized;
+            if (Vector2.Angle(dst.StartGateDirection.normalized, firstLeg) > 0.5f) return false;
+        }
+
+        int m = src.Buoys.Count;
+        if (dst.Buoys.Count != m) return false;
+        for (int j = 0; j < m; j++)
+        {
+            CourseBuoy source = src.Buoys[m - 1 - j];
+            BuoyKind swapped = source.Kind == BuoyKind.Red ? BuoyKind.Yellow : BuoyKind.Red;
+            if (dst.Buoys[j].Kind != swapped || dst.Buoys[j].Position != source.Position)
+            {
+                return false;
+            }
+        }
+
+        // World geometry as authored (no mirroring on Reversed).
+        if (src.BoundaryPolygon.Count != dst.BoundaryPolygon.Count) return false;
+        for (int i = 0; i < src.BoundaryPolygon.Count; i++)
+        {
+            if (src.BoundaryPolygon[i] != dst.BoundaryPolygon[i]) return false;
+        }
+        if (src.LandPolygons.Count != dst.LandPolygons.Count) return false;
+        for (int i = 0; i < src.LandPolygons.Count; i++)
+        {
+            if (src.LandPolygons[i].Count != dst.LandPolygons[i].Count) return false;
+            for (int j = 0; j < src.LandPolygons[i].Count; j++)
+            {
+                if (src.LandPolygons[i][j] != dst.LandPolygons[i][j]) return false;
+            }
+        }
+        if (src.Obstacles.Count != dst.Obstacles.Count) return false;
+        for (int i = 0; i < src.Obstacles.Count; i++)
+        {
+            if (src.Obstacles[i].Kind != dst.Obstacles[i].Kind ||
+                src.Obstacles[i].Position != dst.Obstacles[i].Position ||
+                src.Obstacles[i].Radius != dst.Obstacles[i].Radius)
+            {
+                return false;
+            }
+        }
+        if (src.WaveZones.Count != dst.WaveZones.Count) return false;
+        for (int i = 0; i < src.WaveZones.Count; i++)
+        {
+            if (src.WaveZones[i].Kind != dst.WaveZones[i].Kind ||
+                src.WaveZones[i].Label != dst.WaveZones[i].Label ||
+                !Mathf.Approximately(src.WaveZones[i].AmplitudeScale, dst.WaveZones[i].AmplitudeScale) ||
+                src.WaveZones[i].Polygon.Count != dst.WaveZones[i].Polygon.Count)
+            {
+                return false;
+            }
+            for (int j = 0; j < src.WaveZones[i].Polygon.Count; j++)
+            {
+                if (src.WaveZones[i].Polygon[j] != dst.WaveZones[i].Polygon[j]) return false;
+            }
+        }
+        return src.WaveOrigin == dst.WaveOrigin && src.WindDirection == dst.WindDirection;
     }
 
     // ---------- task 4.2: course validation gate ----------

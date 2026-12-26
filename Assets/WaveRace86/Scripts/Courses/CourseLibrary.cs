@@ -6,9 +6,10 @@
 // "Circuit composition (authoritative, from the user)": Normal 6, Hard 7,
 // Expert 8; dolphin-park stays outside the circuits (open practice/stunt area).
 //
-// design.md Decision 11 adds CourseLibrary.Get(id, variant) caching in task 4.5
-// (orientation variants); this task provides the base Get(id)/All/DisplayName
-// surface the course-select, race and validator code builds on.
+// design.md Decision 11 adds CourseLibrary.Get(id, variant) (task 4.5): the
+// base Get(id)/All/DisplayName surface stays the entry point for course-select,
+// race and validator code; orientation variants are transformed runtime copies
+// cached per (id, variant).
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -63,6 +64,7 @@ namespace WaveRace86
         };
 
         private static Dictionary<string, CourseDefinition> s_cached;
+        private static Dictionary<string, Dictionary<CourseVariant, CourseDefinition>> s_variantCache;
 
         /// <summary>
         /// All generated course assets (lap courses + dolphin-park), sorted by id
@@ -94,6 +96,39 @@ namespace WaveRace86
             return course;
         }
 
+        /// <summary>
+        /// Course by slug id in the given orientation (design.md Decision 11,
+        /// task 4.5). <see cref="CourseVariant.Standard"/> returns the shared
+        /// asset itself; the other variants are transformed runtime copies from
+        /// <see cref="CourseDefinition.ApplyOrientation"/>, cached per
+        /// (id, variant). Unknown/missing id → null.
+        /// </summary>
+        public static CourseDefinition Get(string courseId, CourseVariant variant)
+        {
+            CourseDefinition baseCourse = Get(courseId);
+            if (baseCourse == null || variant == CourseVariant.Standard)
+            {
+                return baseCourse;
+            }
+
+            if (s_variantCache == null)
+            {
+                s_variantCache = new Dictionary<string, Dictionary<CourseVariant, CourseDefinition>>(
+                    System.StringComparer.Ordinal);
+            }
+            if (!s_variantCache.TryGetValue(courseId, out Dictionary<CourseVariant, CourseDefinition> perCourse))
+            {
+                perCourse = new Dictionary<CourseVariant, CourseDefinition>();
+                s_variantCache[courseId] = perCourse;
+            }
+            if (!perCourse.TryGetValue(variant, out CourseDefinition course))
+            {
+                course = baseCourse.ApplyOrientation(variant);
+                perCourse[variant] = course;
+            }
+            return course;
+        }
+
         /// <summary>Display name for a slug id, or the id itself when unknown.</summary>
         public static string DisplayName(string courseId)
         {
@@ -110,10 +145,12 @@ namespace WaveRace86
             return course != null && course.IsLapCourse;
         }
 
-        /// <summary>Drop the cache so the next access reloads from Resources.</summary>
+        /// <summary>Drop the cache (base assets and orientation variants) so the
+        /// next access reloads/regenerates from Resources.</summary>
         public static void ClearCache()
         {
             s_cached = null;
+            s_variantCache = null;
         }
 
         private static void EnsureLoaded()
