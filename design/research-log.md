@@ -23,4 +23,9 @@ Rules:
   never download ROMs, soundtracks, textures or code, and never commit such files.
 - Keep entries short so the log stays readable at 30+ tasks.
 
-No entries yet.
+## 1.1 — Unity project bootstrap (tooling)
+- **Query:** skipped — pure tooling/build task (Unity project bootstrap via `unity projects create`),
+  no Wave Race 64 gameplay topic involved.
+- **Sources:** n/a
+- **Findings:** n/a
+- **Applied:** no change; specs already definitive.
