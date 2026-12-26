@@ -140,3 +140,31 @@ Rules:
   forwarded from `Constants.PointsForPosition` (single source of truth); tie-break by
   final-race finish order (index 0 = crossed the Start/Finish gate first). No spec
   change; tie-break edge cases logged in assumptions-log.md (task 2.2).
+
+## 2.3 — Trigger adapters: Start/Finish gate laps, Course Out count rate, buoy-side detection
+- **Query:** Wave Race 64 start finish line lap counting grid "course out" counter how counts seconds
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (US manual; same text in `design/references/manual/`),
+  https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/12009 (Pyro_Vesten FAQ,
+  "Infinite Course Out Time" Gameshark code), http://obsoletegamer.com/wave-race-64/
+  (course description)
+- **Findings:**
+  1. Manual: "Course Out — If you go outside the pink buoys that surround the course
+     perimeter, the Course Out counter will begin. Unless you return to the course within
+     five counts, you will be retired." The counter starts when leaving the perimeter and
+     five counts retire — matches `Constants.CourseOutCount` and `RaceState.TickCourseOut`.
+  2. GameFAQs FAQ Gameshark "Infinite Course Out Time" (801C2C23 00FF): the Course Out
+     counter is TIME-based (it counts while time passes outside), not per-buoy or per-event.
+  3. Manual (Time Trials): "When you pass the Start/Finish gate, the time difference
+     between the current lap and your best time will be displayed" and "After you reach the
+     Start/Finish gate, the top three times and best lap are displayed" — the Start/Finish
+     gate is the lap boundary and the race ends by passing it; the grid (pole = previous
+     race's first place) sits behind the gate, so the first crossing after the start begins
+     lap 1 instead of completing one.
+- **Applied:** `LapTracker` treats the first gate crossing as race start (raises
+  `RaceStarted`, registers no lap) and every later crossing as `RaceState.RegisterLap`;
+  `CourseOutTracker` forwards one Course Out count per second while outside (first count
+  immediate on leaving) — the spec states no rate, so the 1 Hz choice is logged in
+  design/assumptions-log.md; `BuoyPassage` computes the buoy's side from its lateral
+  offset in the craft's local frame and forwards `RaceState.RegisterBuoyPass`. No spec
+  change; adapter details logged in assumptions-log.md (task 2.3).

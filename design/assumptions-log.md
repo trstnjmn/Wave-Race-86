@@ -191,3 +191,37 @@ itself instead of asking the user. Format per entry:
   `design/reference-index.md` §1; `specs/courses-and-water/spec.md`;
   `specs/game-modes/spec.md`; https://nintendo64.pl/wp-content/uploads/Wave-Race-64-USA.pdf
 - **Task:** 2.2 (also relevant to 2.4 RaceManager and the group-6 championship/results screens)
+
+## 2026-12-26 14:33 — Trigger adapters (task 2.3): gate-start semantics, Course Out tick rate, buoy-side detection, Watercraft tag
+- **Question:** Three adapter details are not fixed by the specs: (1) Does the first
+  Start/Finish gate crossing complete a lap or start lap 1 (the grid sits behind the
+  gate)? (2) At what rate does the Course Out counter count? (3) How does `BuoyPassage`
+  decide which side of the craft the buoy was on, and how do the trigger adapters
+  recognise a watercraft collider?
+- **Decision:**
+  1. `LapTracker.ReportGateCrossed`: the FIRST crossing raises `RaceStarted` and
+     registers no lap (lap 1 begins — RaceManager/task 2.4 uses the event to start the
+     countdown/lap display); every later crossing calls `RaceState.RegisterLap`, so a
+     3-lap race finishes on the fourth crossing. This matches the manual (gate = lap
+     boundary, race ends by passing it; grid behind it) and keeps `RaceState` semantics
+     ("completed laps") intact.
+  2. `CourseOutTracker` counts one tick per `CountIntervalSeconds` = 1 s while outside
+     (first count immediate on leaving, timer reset on returning); the WR64 counter is
+     time-based (FAQ "Infinite Course Out Time" code) and the spec/manual give no rate,
+     so 1 Hz → ≈5 s to retire is an assumption, not a spec value. `Update` drives it via
+     `Tick(Time.deltaTime)`; the self-test drives `Tick` with synthetic deltas.
+  3. `BuoyPassage.SideOfCraft` projects (buoy − craft) onto the craft's right vector
+     `Cross(up, forward)`: negative = `BuoySide.Left`, non-negative = `BuoySide.Right`;
+     a buoy dead ahead (zero lateral offset) deterministically counts as Right. This is
+     a thin approximation of WR64's pass zones until the real buoy colliders exist
+     (tasks 4.1/5.x); `RegisterBuoyPass` still owns the correct/wrong-side rule
+     (assumptions-log 2.1).
+  4. Trigger adapters recognise watercraft via the Unity tag `Watercraft`: added to
+     `ProjectSettings/TagManager.asset` and exposed as `Constants.WatercraftTag` so the
+     jetski prefab (task 3.3), AI racers (4.4) and course boundary (4.1) can share it.
+- **Source:** `design/research-log.md` entry 2.3 (US manual PDF: Course Out, Start/Finish
+  gate, grid/start position; GameFAQs Pyro_Vesten FAQ: time-based Course Out counter;
+  obsoletegamer.com: perimeter/counter description);
+  `openspec/changes/build-wave-race-86/specs/race-rules/spec.md`;
+  `openspec/changes/build-wave-race-86/design.md` Decision 3.
+- **Task:** 2.3 (also relevant to 2.4 RaceManager, 3.3 JetskiController tag, 4.1 course boundary)

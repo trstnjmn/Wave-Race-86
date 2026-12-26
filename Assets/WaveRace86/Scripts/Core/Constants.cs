@@ -21,6 +21,12 @@ public static class Constants
 
     // --- Race rules (specs/race-rules/spec.md) ---
 
+    /// <summary>Unity tag for watercraft colliders (player jetski and AI racers).
+    /// Race trigger adapters (BuoyPassage, LapTracker, CourseOutTracker — task 2.3)
+    /// use it to recognise watercraft trigger events; the tag is defined in
+    /// ProjectSettings/TagManager.asset.</summary>
+    public const string WatercraftTag = "Watercraft";
+
     /// <summary>Laps per race; default 3, configurable to 4 or more.</summary>
     public const int LapCount = 3;
 

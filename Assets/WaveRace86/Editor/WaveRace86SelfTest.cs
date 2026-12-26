@@ -46,6 +46,9 @@ public static class WaveRace86SelfTest
         // Task 2.2: championship scoring (points, advancement tables, tie-break).
         CheckScoring();
 
+        // Task 2.3: trigger adapters forward synthetic events to RaceState.
+        CheckRaceAdapters();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -382,6 +385,191 @@ public static class WaveRace86SelfTest
             Scoring.ResolveTie(new[] { 40 }, finalOrder) == 40);
         Check("No tied racers: no winner (-1)",
             Scoring.ResolveTie(new int[0], finalOrder) == -1);
+    }
+
+    /// <summary>Task 2.3: the thin trigger adapters (BuoyPassage, LapTracker,
+    /// CourseOutTracker) forward synthetic events to the bound RaceState without
+    /// physics (design.md Decision 3: adapters only feed trigger events; the rules
+    /// stay in RaceState). Gate-start semantics, the 1 Hz Course Out rate and the
+    /// side-detection rule are logged in design/assumptions-log.md (2.3 entry).</summary>
+    private static void CheckRaceAdapters()
+    {
+        CheckBuoyPassageAdapter();
+        CheckLapTrackerAdapter();
+        CheckCourseOutTrackerAdapter();
+    }
+
+    /// <summary>BuoyPassage: side measurement from the craft's local frame + forwarding
+    /// to RaceState.RegisterBuoyPass (manual rule: red correct with the buoy on the
+    /// craft's LEFT, yellow correct on its RIGHT — assumptions-log 2.1).</summary>
+    private static void CheckBuoyPassageAdapter()
+    {
+        GameObject go = new GameObject("BuoyPassageSelfTest");
+        try
+        {
+            BuoyPassage buoy = go.AddComponent<BuoyPassage>(); // buoy at the origin
+            Check("BuoyPassage default kind is Red", buoy.Kind == BuoyKind.Red);
+
+            // Craft facing +z at x=+6: the buoy (origin) is on the craft's LEFT.
+            Check("Buoy on the craft's left measures Left",
+                buoy.SideOfCraft(new Vector3(6f, 0f, 0f), Vector3.forward) == BuoySide.Left);
+            // Craft facing +z at x=-6: the buoy is on the craft's RIGHT.
+            Check("Buoy on the craft's right measures Right",
+                buoy.SideOfCraft(new Vector3(-6f, 0f, 0f), Vector3.forward) == BuoySide.Right);
+            // Rotated craft facing +x (its right = -z): buoy at -z is on its right,
+            // buoy at +z on its left.
+            Check("Rotated craft facing +x: buoy at -z measures Right",
+                buoy.SideOfCraft(new Vector3(0f, 0f, 5f), Vector3.right) == BuoySide.Right);
+            Check("Rotated craft facing +x: buoy at +z measures Left",
+                buoy.SideOfCraft(new Vector3(0f, 0f, -5f), Vector3.right) == BuoySide.Left);
+            // Dead-ahead buoy (zero lateral offset) deterministically counts as Right.
+            Check("Buoy dead ahead counts as Right",
+                buoy.SideOfCraft(new Vector3(0f, 0f, -10f), Vector3.forward) == BuoySide.Right);
+
+            // Correct red pass through the adapter: buoy on the craft's left.
+            RaceState state = new RaceState();
+            buoy.Bind(state);
+            buoy.ReportPass(new Vector3(6f, 0f, 0f), Vector3.forward);
+            Check("Adapter forwards correct red pass (power 1, no miss)",
+                state.Power == 1 && state.MissCount == 0);
+
+            // Wrong red pass: buoy on the craft's right = Miss (power reset).
+            buoy.ReportPass(new Vector3(-6f, 0f, 0f), Vector3.forward);
+            Check("Adapter forwards wrong red pass as Miss",
+                state.MissCount == 1 && state.Power == 0);
+
+            // Yellow buoy: correct on the craft's right, wrong on its left.
+            buoy.Kind = BuoyKind.Yellow;
+            buoy.ReportPass(new Vector3(-6f, 0f, 0f), Vector3.forward);
+            Check("Adapter forwards correct yellow pass (power 1)",
+                state.Power == 1 && state.MissCount == 1);
+            buoy.ReportPass(new Vector3(6f, 0f, 0f), Vector3.forward);
+            Check("Adapter forwards wrong yellow pass as Miss",
+                state.MissCount == 2 && state.Power == 0);
+
+            // Unbound adapter must not throw (thin, defensive).
+            GameObject unbound = new GameObject("BuoyPassageUnbound");
+            try
+            {
+                BuoyPassage loose = unbound.AddComponent<BuoyPassage>();
+                loose.ReportPass(new Vector3(6f, 0f, 0f), Vector3.forward);
+                Check("Unbound BuoyPassage ignores the pass", true);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(unbound);
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+    }
+
+    /// <summary>LapTracker: first gate crossing starts the race (no lap), later
+    /// crossings register laps; the race finishes on the fourth crossing (3-lap race).</summary>
+    private static void CheckLapTrackerAdapter()
+    {
+        GameObject go = new GameObject("LapTrackerSelfTest");
+        try
+        {
+            LapTracker lap = go.AddComponent<LapTracker>();
+            RaceState state = new RaceState(); // 3 laps
+            lap.Bind(state);
+            int startedCount = 0;
+            lap.RaceStarted += () => startedCount++;
+
+            lap.ReportGateCrossed();
+            Check("First gate crossing starts the race without a lap",
+                startedCount == 1 && lap.IsRaceStarted
+                && state.LapsCompleted == 0 && state.Outcome == RaceOutcome.Racing);
+
+            lap.ReportGateCrossed();
+            Check("Second crossing completes lap 1",
+                state.LapsCompleted == 1 && state.Outcome == RaceOutcome.Racing);
+            lap.ReportGateCrossed();
+            Check("Third crossing completes lap 2",
+                state.LapsCompleted == 2 && state.Outcome == RaceOutcome.Racing);
+            lap.ReportGateCrossed();
+            Check("Fourth crossing completes lap 3 (race finished)",
+                state.LapsCompleted == 3 && state.Outcome == RaceOutcome.Finished);
+            Check("RaceStarted fires only on the first crossing", startedCount == 1);
+
+            lap.ReportGateCrossed();
+            Check("Crossings after the finish are ignored",
+                state.LapsCompleted == 3 && startedCount == 1);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+    }
+
+    /// <summary>CourseOutTracker: leaving starts the count (immediate first tick),
+    /// timed ticks count up at CountInterval, returning inside cancels, the 5th count
+    /// retires; repeated/inside/after-retire reports are inert.</summary>
+    private static void CheckCourseOutTrackerAdapter()
+    {
+        GameObject go = new GameObject("CourseOutTrackerSelfTest");
+        try
+        {
+            CourseOutTracker tracker = go.AddComponent<CourseOutTracker>();
+            Check("CourseOutTracker starts inside", tracker.IsInside);
+            RaceState state = new RaceState();
+            tracker.Bind(state);
+
+            tracker.ReportOutside();
+            Check("Leaving the perimeter starts the count at 1",
+                !tracker.IsInside && state.CourseOutCount == 1 && state.IsOutside
+                && state.Outcome == RaceOutcome.Racing);
+            tracker.ReportOutside();
+            Check("Repeated outside report while outside is ignored",
+                state.CourseOutCount == 1);
+
+            tracker.Tick(0.5f);
+            Check("Sub-interval tick does not count", state.CourseOutCount == 1);
+            tracker.Tick(0.5f);
+            Check("Full interval tick counts once", state.CourseOutCount == 2);
+            tracker.Tick(1f);
+            tracker.Tick(1f);
+            Check("Four counts total do not retire",
+                state.CourseOutCount == 4 && state.Outcome == RaceOutcome.Racing);
+
+            tracker.ReportInside();
+            Check("Returning inside cancels the counter",
+                tracker.IsInside && state.CourseOutCount == 0 && !state.IsOutside
+                && state.Outcome == RaceOutcome.Racing);
+            tracker.Tick(5f);
+            Check("Ticks while inside do not count", state.CourseOutCount == 0);
+
+            // Scenario "Fail to return": leave, then count up to the 5th tick.
+            tracker.ReportOutside(); // count 1
+            tracker.Tick(1f); // 2
+            tracker.Tick(1f); // 3
+            tracker.Tick(1f); // 4
+            tracker.Tick(1f); // 5 → retire
+            Check("Fifth count retires the racer",
+                state.Outcome == RaceOutcome.Retired && state.CourseOutCount == 5);
+            tracker.Tick(1f);
+            tracker.ReportOutside();
+            Check("Counts after retirement are inert",
+                state.CourseOutCount == 5 && state.Outcome == RaceOutcome.Retired);
+
+            // Custom interval: 0.5 s counts twice as fast.
+            CourseOutTracker fast = go.AddComponent<CourseOutTracker>();
+            fast.CountInterval = 0.5f;
+            RaceState fastState = new RaceState();
+            fast.Bind(fastState);
+            fast.ReportOutside(); // 1
+            fast.Tick(0.5f); // 2
+            fast.Tick(0.5f); // 3
+            Check("Custom 0.5 s interval counts per interval",
+                fastState.CourseOutCount == 3 && fastState.Outcome == RaceOutcome.Racing);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+        }
     }
 
     /// <summary>Checks a full advancement table value by value and that
