@@ -133,6 +133,12 @@ Default waveHeight 0.5, waveFrequency 0.5, waveLength 0.75. Calm/Normal/Wild sca
 (0.25/0.5/0.9) and frequency (0.35/0.5/0.75). The GPU mesh and CPU sample share those values
 via a `WaveSettings` ScriptableObject so physics = optics.
 
+**Coupling contract:** `WaveRace86LowPolyWater` and `WaterHeight.Sample()` MUST
+both read the same `WaveSettings` ScriptableObject (waveOriginPosition, amplitude,
+frequency, waveLength, wave-zone multipliers). Any change to the wave formula or
+settings requires updating both sides and re-running the Task 3.2 self-test with
+non-default presets and a non-zero origin; the ≤0.05 m agreement is the gate.
+
 **Rationale:** the user explicitly wants the LowPoly Water look; the original asset has no CPU
 height query, so the jet ski would otherwise float through waves.
 
