@@ -285,6 +285,24 @@ Transformation rules for `CourseDefinition.ApplyOrientation()`:
   orientation selector for Time Trials and 2P VS. Records are keyed by
   `(courseId, variant)`, so a Mirrored best time never overwrites a Standard one.
 
+### Validator orientation cases (task 4.7)
+
+`CourseValidator.Run` validates every playable variant, difficulty first and
+orientation on top (design.md Decision 11):
+
+- **64 championship variant checks** — each of the 8 courses × 4 orientations
+  (Standard, Mirrored, Reversed, MirroredReversed) × 2 difficulties (Normal,
+  Hard). Every variant must pass the full body-rule set: Red-first alternating
+  even buoy sequence, gate on `Waypoints[0]` within 20° of the first leg,
+  waypoints/buoys/gate inside the closed Course Out boundary, no racing line
+  inside a land polygon, 6 m obstacle safety radius, 5 m buoy-lane clearance,
+  simple closed boundary, ±300 m extent.
+- **Open Dolphin Park area** — all 4 orientations (no Hard variant;
+  `ApplyDifficulty(Hard)` falls back to the Normal geometry), still required
+  to be a course with no waypoints and no buoy sequence.
+
+See also `specs/courses-and-water/spec.md` "Validator covers both".
+
 See `specs/courses-and-water/spec.md` (Orientation requirements) and
 `design.md` decision 11.
 

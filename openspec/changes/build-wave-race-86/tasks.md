@@ -40,7 +40,7 @@ Research is design reference only and never changes these specs.
 
 - [x] 4.5 Implement `CourseVariant` (Standard, Mirrored, Reversed, MirroredReversed) and `CourseDefinition.ApplyOrientation()` with X-mirroring, waypoint/buoy order reversal, gate-direction flip and Red/Yellow buoy-kind swap; verify `unity run . --timeout 600 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes with added orientation self-tests.
 - [x] 4.6 Implement `DifficultyVariant` (Normal/Hard) on `CourseDefinition` with its own waypoints, buoy sequence, obstacles and AI speed modifier, so Hard differs in all three ways; add self-tests comparing Normal vs Hard for one course and verify `WaveRace86SelfTest.Run` passes.
-- [ ] 4.7 Extend `CourseValidator.Run` to validate 4 orientations × 2 difficulties × 8 courses (64 checks) plus the open Dolphin Park area (ONLY after 4.5 and 4.6 exist); add orientation cases to `design/course-layouts.md` and verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all variants valid.
+- [x] 4.7 Extend `CourseValidator.Run` to validate 4 orientations × 2 difficulties × 8 courses (64 checks) plus the open Dolphin Park area (ONLY after 4.5 and 4.6 exist); add orientation cases to `design/course-layouts.md` and verify `unity run . --timeout 600 -- -nographics -executeMethod CourseValidator.Run -logFile /tmp/opencode/wr86-courses.log` reports all variants valid.
 
 ## 5. Jetskis, riders and low-poly art from the reference images
 

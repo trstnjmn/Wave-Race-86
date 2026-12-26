@@ -9,8 +9,10 @@
 // Task 4.2 adds the buoy passage-lane check (obstacles must not overlap the
 // lane corridor a buoy marks), the closed-boundary check (the Course Out
 // perimeter must be a simple loop enclosing a real water region) and the
-// matching WaveRace86SelfTest cases; task 4.6 extends it to Normal/Hard
-// variants in all 4 orientations (64 checks).
+// matching WaveRace86SelfTest cases. Task 4.7 extends Run to validate the
+// Normal/Hard variants of all 8 championship courses in all 4 orientations
+// (64 checks) plus the open Dolphin Park area (spec "Validator covers both",
+// design.md Decision 11: orientation applies on top of difficulty).
 
 using System;
 using System.Collections.Generic;
@@ -90,6 +92,8 @@ public static class CourseValidator
 
         ValidateCircuits();
 
+        ValidateOrientationDifficultyVariants();
+
         Debug.Log($"[CourseValidator] all {all.Count} courses valid " +
                   $"(8 lap courses + {OpenAreaId} open area).");
     }
@@ -142,6 +146,22 @@ public static class CourseValidator
             throw new Exception($"Course '{id}': DisplayName '{course.DisplayName}' does not match " +
                                 $"the course-layouts.md table ('{ExpectedCourses[id]}').");
         }
+
+        ValidateCourseBody(course);
+    }
+
+    /// <summary>
+    /// Geometry/structure rules shared by the asset gate and every transformed
+    /// orientation/difficulty variant (task 4.7): extent, closed boundary,
+    /// wave zones, wind, wave origin, best lap, environment prop set,
+    /// open-area vs lap structure, gate rules, containment, land polygons,
+    /// obstacle safety radius and buoy passage lanes. Identity (id/uniqueness/
+    /// display name) is checked by <see cref="ValidateCourse"/>; variants
+    /// inherit it from their source asset.
+    /// </summary>
+    private static void ValidateCourseBody(CourseDefinition course)
+    {
+        string id = course.CourseId;
 
         // Extent: every authored point stays within ±300 m of the origin
         // (750×750 m water extent, course-layouts.md).
@@ -473,6 +493,101 @@ public static class CourseValidator
             {
                 throw new Exception($"Circuit '{name}' references unknown course '{id}'.");
             }
+        }
+    }
+
+    // ---------- orientation × difficulty variant sweep (task 4.7) ----------
+
+    // Spec "Validator covers both" (courses-and-water): CourseValidator.Run
+    // checks the Normal and Hard variants for all 8 championship courses and
+    // all 4 orientations (64 checks) plus the open Dolphin Park area.
+    // design.md Decision 11: difficulty applies first, orientation on top
+    // (ApplyDifficulty → ApplyOrientation), so every combination is a real
+    // runtime variant the race code can load via CourseLibrary.
+    private const int ExpectedVariantChecks = 64; // 4 orientations × 2 difficulties × 8 courses
+
+    private static void ValidateOrientationDifficultyVariants()
+    {
+        CourseVariant[] orientations =
+        {
+            CourseVariant.Standard,
+            CourseVariant.Mirrored,
+            CourseVariant.Reversed,
+            CourseVariant.MirroredReversed,
+        };
+        DifficultyVariant[] difficulties =
+        {
+            DifficultyVariant.Normal,
+            DifficultyVariant.Hard,
+        };
+
+        int variantChecks = 0;
+        int openAreaChecks = 0;
+
+        foreach (CourseDefinition baseCourse in CourseLibrary.All)
+        {
+            string id = baseCourse.CourseId;
+
+            if (id == OpenAreaId)
+            {
+                // Open practice/stunt area: no Hard variant (ApplyDifficulty
+                // falls back to the Normal geometry), but the orientation
+                // transforms still apply — validate all four.
+                foreach (CourseVariant variant in orientations)
+                {
+                    ValidateVariant(baseCourse.ApplyOrientation(variant),
+                                    $"{id}/{variant} (open area)");
+                    openAreaChecks++;
+                }
+                continue;
+            }
+
+            foreach (DifficultyVariant difficulty in difficulties)
+            {
+                CourseDefinition difficultyCourse = baseCourse.ApplyDifficulty(difficulty);
+                foreach (CourseVariant variant in orientations)
+                {
+                    ValidateVariant(difficultyCourse.ApplyOrientation(variant),
+                                    $"{id}/{difficulty}/{variant}");
+                    variantChecks++;
+                }
+            }
+        }
+
+        if (variantChecks != ExpectedVariantChecks)
+        {
+            throw new Exception($"Expected {ExpectedVariantChecks} orientation×difficulty variant " +
+                                $"checks (4 orientations × 2 difficulties × 8 courses), ran {variantChecks}.");
+        }
+        if (openAreaChecks != orientations.Length)
+        {
+            throw new Exception($"Expected {orientations.Length} {OpenAreaId} open-area orientation " +
+                                $"checks, ran {openAreaChecks}.");
+        }
+
+        Debug.Log($"[CourseValidator] all {variantChecks} orientation×difficulty variants valid " +
+                  $"(4 orientations × 2 difficulties × 8 courses) plus {openAreaChecks} " +
+                  $"{OpenAreaId} open-area orientation checks — all variants valid.");
+    }
+
+    /// <summary>
+    /// Validates one transformed variant with the same body rules the asset
+    /// gate uses; failures are re-thrown with the variant context
+    /// ("course-id/Difficulty/Orientation") so the log names the exact variant.
+    /// </summary>
+    private static void ValidateVariant(CourseDefinition variant, string context)
+    {
+        if (variant == null)
+        {
+            throw new Exception($"Variant '{context}': ApplyOrientation/ApplyDifficulty returned null.");
+        }
+        try
+        {
+            ValidateCourseBody(variant);
+        }
+        catch (Exception e)
+        {
+            throw new Exception($"Variant '{context}' failed validation: {e.Message}", e);
         }
     }
 

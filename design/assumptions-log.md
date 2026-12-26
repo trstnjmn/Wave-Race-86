@@ -711,3 +711,20 @@ itself instead of asking the user. Format per entry:
 - **Source:** openspec/changes/build-wave-race-86/specs/courses-and-water/spec.md
   "Difficulty layout variants"; design/course-layouts.md Decision 1; design.md Decision 11.
 - **Task:** 4.6
+
+## 4.7 — Task text mismatch: prompt vs tasks.md
+- **Timestamp:** 2026-12-26
+- **Question:** The workflow prompt described task 4.7 as "Implement DifficultyVariant
+  (Normal/Hard) … plus tests", but that wording matches task 4.6, which is already
+  implemented and committed (736b5e1). Which text is authoritative?
+- **Decision:** Implement the binding `tasks.md` line 4.7: "Extend `CourseValidator.Run`
+  to validate 4 orientations × 2 difficulties × 8 courses (64 checks) plus the open
+  Dolphin Park area …; add orientation cases to `design/course-layouts.md` and verify
+  `unity run … -executeMethod CourseValidator.Run` reports all variants valid."
+  `DifficultyVariant` already exists (`CourseDefinition.ApplyDifficulty`,
+  `CourseLibrary.Get(id, difficulty)`, task 4.6), so no re-implementation.
+- **Source:** openspec/changes/build-wave-race-86/tasks.md line 4.7; design.md
+  Decision 11 ("orientation applies on top, so `CourseValidator.Run` validates 4
+  orientations × 2 difficulties × 8 courses = 64 checks plus the open Dolphin Park
+  area"); specs/courses-and-water/spec.md "Validator covers both" scenario.
+- **Task:** 4.7

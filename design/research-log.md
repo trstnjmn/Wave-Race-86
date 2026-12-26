@@ -429,3 +429,25 @@ Rules:
   obstacles (Normal set + extra cluster) and a higher AI speed modifier (1.1 vs 1.0);
   `ApplyDifficulty` returns a deep copy with the gate anchored at Waypoints[0]. Both variants
   must pass `CourseValidator`. No spec conflict; the 64-check validator extension stays 4.7.
+
+## 4.7 — Validator coverage: orientations × difficulties
+- **Query:** Wave Race 64 course layout reverse direction expert difficulty buoy order
+- **Sources:** https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/3344 (Jdude84 FAQ),
+  https://www.speedrun.com/wr64/guides/wvvos (Famimaga 64 course-map guide),
+  https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf (official manual)
+- **Findings:**
+  1. WR64 Reverse mode runs the *same* courses in the opposite direction with Expert AI
+     ("Unlike Mario Kart 64 where the tracks are only 'mirrored', in Wave Race 64 you can
+     actually run the courses in their opposite direction") — reversed is a genuinely
+     playable orientation, so every orientation of a course deserves full validation.
+  2. Hard/Expert reuse the same course maps with stricter buoy placement and extra
+     obstacles (Famimaga map list: same courses per tier; walkthroughs describe added
+     clusters/tighter buoys) — supports validating Hard variants derived from the same
+     asset instead of separate maps.
+  3. Manual: red-right/yellow-left passage and the 6/7/8-course circuit structure hold
+     across difficulties — the buoy-alternation and gate rules must therefore hold for
+     all 64 orientation×difficulty variants, not just the base assets.
+- **Applied:** `CourseValidator.Run` now validates 4 orientations × 2 difficulties ×
+  8 courses = 64 variant checks plus the open Dolphin Park area in all 4 orientations
+  (spec "Validator covers both"); each variant passes the full body-rule set.
+  No spec conflict.
