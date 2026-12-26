@@ -63,6 +63,11 @@ public static class WaveRace86SelfTest
         // up to 26 m/s, wave pitch/roll coupling and airborne/landing transitions.
         CheckJetskiController();
 
+        // Task 3.4: rider statistics (4 riders, five 1–5 ratings affecting
+        // control) and watercraft tuning (three axes, NORMAL/CUSTOM, CUSTOM
+        // persists through the SaveServiceStub seam).
+        CheckRidersAndTuning();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -1049,6 +1054,387 @@ public static class WaveRace86SelfTest
             WaterHeight.Settings = null; // don't leak settings into later tests
             UnityEngine.Object.DestroyImmediate(airGO);
         }
+    }
+
+    /// <summary>
+    /// Task 3.4 — rider statistics and watercraft tuning. Spec scenarios:
+    /// "Compare riders" (Handling 5 turns tighter than Handling 1 with the same
+    /// input) and "Save custom tuning" (Top End survives a restart through the
+    /// SaveServiceStub seam that task 6.4 swaps for the real SaveService).
+    /// </summary>
+    private static void CheckRidersAndTuning()
+    {
+        const float dt = 1f / 60f;
+
+        // --- Requirement "Rider statistics": 4 riders, five 1–5 ratings ---
+        Check("RiderDefinition.RiderCount == 4", RiderDefinition.RiderCount == 4);
+        Check("DefaultRoster holds exactly 4 riders",
+            RiderDefinition.DefaultRoster.Count == RiderDefinition.RiderCount);
+        bool idsOk = true;
+        bool namesOk = true;
+        bool ratingsOk = true;
+        for (int i = 0; i < RiderDefinition.DefaultRoster.Count; i++)
+        {
+            RiderDefinition rider = RiderDefinition.DefaultRoster[i];
+            idsOk &= rider.RiderId == i + 1; // stable 1-based ids, unique
+            namesOk &= !string.IsNullOrEmpty(rider.DisplayName);
+            ratingsOk &= rider.Handling >= 1 && rider.Handling <= 5
+                && rider.Grip >= 1 && rider.Grip <= 5
+                && rider.CollisionStability >= 1 && rider.CollisionStability <= 5
+                && rider.MaxSpeed >= 1 && rider.MaxSpeed <= 5
+                && rider.Acceleration >= 1 && rider.Acceleration <= 5;
+        }
+        Check("Roster ids are the stable 1..4", idsOk);
+        Check("Every rider has an original display name", namesOk);
+        Check("Every rating sits in the legal 1–5 range", ratingsOk);
+        Check("GetDefaultRider returns the roster entry for ids 1–4",
+            RiderDefinition.GetDefaultRider(1) == RiderDefinition.DefaultRoster[0]
+            && RiderDefinition.GetDefaultRider(4) == RiderDefinition.DefaultRoster[3]);
+        Check("GetDefaultRider returns null outside the roster",
+            RiderDefinition.GetDefaultRider(0) == null
+            && RiderDefinition.GetDefaultRider(5) == null);
+        Check("ClampRating clamps to 1–5",
+            RiderDefinition.ClampRating(0) == 1 && RiderDefinition.ClampRating(-4) == 1
+            && RiderDefinition.ClampRating(9) == 5 && RiderDefinition.ClampRating(3) == 3);
+
+        // --- ApplyRider copies ratings and clamps out-of-range values ---
+        GameObject riderGO = new GameObject("RiderApplySelfTest");
+        try
+        {
+            JetskiController ski = riderGO.AddComponent<JetskiController>();
+            RiderDefinition rogue = ScriptableObject.CreateInstance<RiderDefinition>();
+            rogue.Handling = 9;
+            rogue.Grip = -2;
+            rogue.CollisionStability = 7;
+            rogue.MaxSpeed = 0;
+            rogue.Acceleration = 12;
+            ski.ApplyRider(rogue);
+            Check("ApplyRider copies and clamps all five ratings to 1–5",
+                ski.HandlingRating == 5 && ski.GripRating == 1
+                && ski.CollisionStabilityRating == 5 && ski.MaxSpeedRating == 1
+                && ski.AccelerationRating == 5);
+            ski.ApplyRider(null);
+            Check("ApplyRider(null) keeps the previous ratings",
+                ski.HandlingRating == 5 && ski.MaxSpeedRating == 1);
+            UnityEngine.Object.DestroyImmediate(rogue);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(riderGO);
+        }
+
+        // --- Scenario "Compare riders": Handling 5 vs Handling 1, same input ---
+        WaterHeight.Settings = MakeWaveSettings(0f, 0.5f, 15f, Vector3.zero); // flat
+        GameObject sharpGO = new GameObject("RiderCompareSharpSelfTest");
+        GameObject dullGO = new GameObject("RiderCompareDullSelfTest");
+        try
+        {
+            FakeInputSource fake = new FakeInputSource();
+            fake.Steer = new Vector2(1f, 0f); // full lock right
+
+            // Mira: Handling 5 / Grip 4 → ratingFactor (5+4)/6 clamps to 1 → 90°/s.
+            // Rex:  Handling 1 / Grip 2 → ratingFactor 3/6 = 0.5 → 45°/s.
+            // (One JetskiController per GameObject: each owns its transform.)
+            JetskiController sharp = sharpGO.AddComponent<JetskiController>();
+            JetskiController dull = dullGO.AddComponent<JetskiController>();
+            sharp.ApplyRider(RiderDefinition.GetDefaultRider(2)); // Mira
+            dull.ApplyRider(RiderDefinition.GetDefaultRider(3));  // Rex
+            sharp.Input = fake;
+            dull.Input = fake;
+            for (int i = 0; i < 60; i++)
+            {
+                sharp.Tick(dt);
+                dull.Tick(dt);
+            }
+            float sharpYaw = sharp.transform.rotation.eulerAngles.y;
+            float dullYaw = dull.transform.rotation.eulerAngles.y;
+            Check($"Scenario \"Compare riders\": Handling 5 turns ~90° in 1 s " +
+                  $"(got {sharpYaw:0.00}°)", Mathf.Abs(sharpYaw - 90f) <= 0.5f);
+            Check($"Scenario \"Compare riders\": Handling 1 turns ~45° in 1 s " +
+                  $"(got {dullYaw:0.00}°)", Mathf.Abs(dullYaw - 45f) <= 0.5f);
+            Check("The Handling-5 rider's turn is visibly tighter with the same input",
+                sharpYaw > dullYaw + 40f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(sharpGO);
+            UnityEngine.Object.DestroyImmediate(dullGO);
+        }
+
+        // --- MaxSpeed rating scales the cruise→top-speed band, capped at 26 ---
+        GameObject speedGO = new GameObject("RiderSpeedSelfTest");
+        try
+        {
+            JetskiController kai = speedGO.AddComponent<JetskiController>(); // all 3
+            JetskiController rex = speedGO.AddComponent<JetskiController>(); // MaxSpeed 5
+            JetskiController mira = speedGO.AddComponent<JetskiController>(); // MaxSpeed 2
+            kai.ApplyRider(RiderDefinition.GetDefaultRider(1));
+            rex.ApplyRider(RiderDefinition.GetDefaultRider(3));
+            mira.ApplyRider(RiderDefinition.GetDefaultRider(2));
+
+            Check("Neutral rider (all 3) keeps the spec's 18/26 m/s anchors",
+                Mathf.Approximately(kai.CurrentTargetSpeedAt(0), 18f)
+                && Mathf.Approximately(kai.CurrentTargetSpeedAt(5), 26f));
+            Check("MaxSpeed 5 rider is faster than the neutral rider at cruise",
+                rex.CurrentTargetSpeedAt(0) > kai.CurrentTargetSpeedAt(0) + 1f);
+            Check("MaxSpeed 2 rider is slower than the neutral rider at cruise",
+                mira.CurrentTargetSpeedAt(0) < kai.CurrentTargetSpeedAt(0) - 0.5f);
+            Check("MaxSpeed 2 rider never reaches the full 26 m/s cap",
+                mira.CurrentTargetSpeedAt(5) < Constants.MaxSpeed - 0.5f);
+
+            bool capped = true;
+            for (int power = 0; power <= Constants.MaxPower; power++)
+            {
+                capped &= rex.CurrentTargetSpeedAt(power) <= Constants.MaxSpeed + 0.001f;
+                capped &= kai.CurrentTargetSpeedAt(power) <= Constants.MaxSpeed + 0.001f;
+                capped &= mira.CurrentTargetSpeedAt(power) <= Constants.MaxSpeed + 0.001f;
+            }
+            Check("No rider/tuning target ever exceeds the 26 m/s MAX cap", capped);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(speedGO);
+        }
+
+        // --- Acceleration rating scales how fast the craft closes on target ---
+        GameObject accelGO = new GameObject("RiderAccelSelfTest");
+        try
+        {
+            JetskiController quick = accelGO.AddComponent<JetskiController>();
+            JetskiController lazy = accelGO.AddComponent<JetskiController>();
+            quick.AccelerationRating = 5; // factor 1.2 → 12 m/s²
+            lazy.AccelerationRating = 1;  // factor 0.8 → 8 m/s²
+            for (int i = 0; i < 30; i++) // 0.5 s from standstill
+            {
+                quick.Tick(dt);
+                lazy.Tick(dt);
+            }
+            Check("Acceleration 5 outruns Acceleration 1 over 0.5 s " +
+                  $"({quick.Speed:0.00} vs {lazy.Speed:0.00} m/s)",
+                quick.Speed > lazy.Speed + 1f
+                && Mathf.Abs(quick.Speed - 6f) <= 0.01f
+                && Mathf.Abs(lazy.Speed - 4f) <= 0.01f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(accelGO);
+        }
+
+        // --- TuningPreset: NORMAL is the neutral middle, axes clamp to 0..1 ---
+        TuningPreset normal = TuningPreset.Normal;
+        Check("NORMAL preset is neutral and not CUSTOM",
+            normal.Mode == TuningPresetMode.Normal && !normal.IsCustom && normal.IsNeutral);
+        Check("NORMAL preset makes every effect factor exactly 1.0",
+            Mathf.Approximately(normal.YawFactor, 1f)
+            && Mathf.Approximately(normal.AccelerationFactor, 1f)
+            && Mathf.Approximately(normal.TopSpeedFactor, 1f)
+            && Mathf.Approximately(normal.DriftFactor, 1f));
+        TuningPreset clamped = new TuningPreset();
+        clamped.HandlingLightHeavy = 2f;
+        clamped.EngineDashTopEnd = -1f;
+        clamped.GripLooseTight = 7f;
+        Check("Axis values clamp to 0..1",
+            clamped.HandlingLightHeavy == 1f && clamped.EngineDashTopEnd == 0f
+            && clamped.GripLooseTight == 1f);
+
+        // --- Axis directions (manual "Watercraft Setting", research-log 3.4) ---
+        TuningPreset light = new TuningPreset { Mode = TuningPresetMode.Custom, HandlingLightHeavy = 0f };
+        TuningPreset heavy = new TuningPreset { Mode = TuningPresetMode.Custom, HandlingLightHeavy = 1f };
+        Check("Light handling turns sharper than heavy handling",
+            Mathf.Approximately(light.YawFactor, 1.2f)
+            && Mathf.Approximately(heavy.YawFactor, 0.8f));
+        TuningPreset dash = new TuningPreset { Mode = TuningPresetMode.Custom, EngineDashTopEnd = 0f };
+        TuningPreset topEnd = new TuningPreset { Mode = TuningPresetMode.Custom, EngineDashTopEnd = 1f };
+        Check("Dash accelerates quicker, Top End accelerates slower",
+            Mathf.Approximately(dash.AccelerationFactor, 1.2f)
+            && Mathf.Approximately(topEnd.AccelerationFactor, 0.8f));
+        Check("Top End raises top speed, Dash lowers it (grip neutral)",
+            Mathf.Approximately(topEnd.TopSpeedFactor, 1.15f)
+            && Mathf.Approximately(dash.TopSpeedFactor, 0.85f));
+        TuningPreset loose = new TuningPreset { Mode = TuningPresetMode.Custom, GripLooseTight = 0f };
+        TuningPreset tight = new TuningPreset { Mode = TuningPresetMode.Custom, GripLooseTight = 1f };
+        Check("Loose grip slips more than tight grip",
+            Mathf.Approximately(loose.DriftFactor, 1.3f)
+            && Mathf.Approximately(tight.DriftFactor, 0.7f));
+        Check("Loose grip is slightly faster, tight slightly slower (engine neutral)",
+            loose.TopSpeedFactor > normal.TopSpeedFactor
+            && tight.TopSpeedFactor < normal.TopSpeedFactor);
+
+        // --- Tuning changes craft behaviour: yaw (capped), drift, acceleration,
+        // top speed below the cap --- (one GameObject per JetskiController: each
+        // owns its transform; sharing one would stack the rotations/positions)
+        GameObject tuningLightGO = new GameObject("TuningLightSelfTest");
+        GameObject tuningHeavyGO = new GameObject("TuningHeavySelfTest");
+        GameObject tuningLooseGO = new GameObject("TuningLooseSelfTest");
+        GameObject tuningTightGO = new GameObject("TuningTightSelfTest");
+        GameObject tuningDashGO = new GameObject("TuningDashSelfTest");
+        GameObject tuningTopEndGO = new GameObject("TuningTopEndSelfTest");
+        GameObject tuningSpeedGO = new GameObject("TuningSpeedSelfTest");
+        try
+        {
+            FakeInputSource fake = new FakeInputSource();
+            fake.Steer = new Vector2(1f, 0f);
+
+            // Yaw: top rating 5/5 (factor 1) with Light vs Heavy handling.
+            JetskiController lightSki = tuningLightGO.AddComponent<JetskiController>();
+            JetskiController heavySki = tuningHeavyGO.AddComponent<JetskiController>();
+            lightSki.HandlingRating = 5;
+            lightSki.GripRating = 5;
+            heavySki.HandlingRating = 5;
+            heavySki.GripRating = 5;
+            lightSki.Input = fake;
+            heavySki.Input = fake;
+            lightSki.ApplyTuning(light);
+            heavySki.ApplyTuning(heavy);
+            for (int i = 0; i < 60; i++)
+            {
+                lightSki.Tick(dt);
+                heavySki.Tick(dt);
+            }
+            Check("Light handling turns sharper than heavy at rating 5/5 " +
+                  $"({lightSki.transform.rotation.eulerAngles.y:0.00}° vs " +
+                  $"{heavySki.transform.rotation.eulerAngles.y:0.00}° in 1 s)",
+                Mathf.Abs(lightSki.transform.rotation.eulerAngles.y - 90f) <= 0.5f
+                && Mathf.Abs(heavySki.transform.rotation.eulerAngles.y - 72f) <= 0.5f);
+            Check("Tuning can never push yaw past the 90°/s spec cap",
+                lightSki.transform.rotation.eulerAngles.y <= 90.5f);
+
+            // ApplyTuning(null) falls back to NORMAL.
+            lightSki.ApplyTuning(null);
+            Check("ApplyTuning(null) falls back to the NORMAL preset",
+                lightSki.Tuning != null && lightSki.Tuning.IsNeutral
+                && !lightSki.Tuning.IsCustom);
+
+            // Drift: same Grip rating 3, Loose vs Tight tuning.
+            JetskiController looseSki = tuningLooseGO.AddComponent<JetskiController>();
+            JetskiController tightSki = tuningTightGO.AddComponent<JetskiController>();
+            looseSki.GripRating = 3;
+            tightSki.GripRating = 3;
+            looseSki.Input = fake;
+            tightSki.Input = fake;
+            looseSki.ApplyTuning(loose);
+            tightSki.ApplyTuning(tight);
+            looseSki.Tick(dt);
+            tightSki.Tick(dt);
+            Check("Loose tuning drifts more than tight tuning at the same grip rating " +
+                  $"({looseSki.CurrentDriftSpeed:0.000} vs {tightSki.CurrentDriftSpeed:0.000} m/s)",
+                Mathf.Abs(looseSki.CurrentDriftSpeed + 4f * 0.4f * 1.3f) <= 0.001f
+                && Mathf.Abs(tightSki.CurrentDriftSpeed + 4f * 0.4f * 0.7f) <= 0.001f);
+
+            // Acceleration: Dash vs Top End over 0.5 s from standstill.
+            JetskiController dashSki = tuningDashGO.AddComponent<JetskiController>();
+            JetskiController topEndSki = tuningTopEndGO.AddComponent<JetskiController>();
+            dashSki.Input = fake;
+            topEndSki.Input = fake;
+            dashSki.ApplyTuning(dash);
+            topEndSki.ApplyTuning(topEnd);
+            for (int i = 0; i < 30; i++)
+            {
+                dashSki.Tick(dt);
+                topEndSki.Tick(dt);
+            }
+            Check("Dash tuning accelerates quicker than Top End " +
+                  $"({dashSki.Speed:0.00} vs {topEndSki.Speed:0.00} m/s after 0.5 s)",
+                Mathf.Abs(dashSki.Speed - 6f) <= 0.01f
+                && Mathf.Abs(topEndSki.Speed - 4f) <= 0.01f);
+
+            // Top speed: Top End vs Dash at power 2 (21.2 m/s baseline, below cap).
+            JetskiController speedSki = tuningSpeedGO.AddComponent<JetskiController>();
+            speedSki.PowerLevel = 2;
+            speedSki.ApplyTuning(topEnd);
+            Check("Top End tuning raises the power-2 target above the Dash target " +
+                  $"(got {speedSki.CurrentTargetSpeed:0.00} m/s)",
+                Mathf.Abs(speedSki.CurrentTargetSpeed - 21.2f * 1.15f) <= 0.01f);
+            speedSki.ApplyTuning(dash);
+            Check("Dash tuning lowers the power-2 target " +
+                  $"(got {speedSki.CurrentTargetSpeed:0.00} m/s)",
+                Mathf.Abs(speedSki.CurrentTargetSpeed - 21.2f * 0.85f) <= 0.01f);
+            speedSki.PowerLevel = Constants.MaxPower;
+            speedSki.ApplyTuning(topEnd);
+            Check("Top End tuning at MAX power stays capped at 26 m/s",
+                Mathf.Approximately(speedSki.CurrentTargetSpeed, Constants.MaxSpeed));
+        }
+        finally
+        {
+            WaterHeight.Settings = null; // don't leak settings into later tests
+            UnityEngine.Object.DestroyImmediate(tuningLightGO);
+            UnityEngine.Object.DestroyImmediate(tuningHeavyGO);
+            UnityEngine.Object.DestroyImmediate(tuningLooseGO);
+            UnityEngine.Object.DestroyImmediate(tuningTightGO);
+            UnityEngine.Object.DestroyImmediate(tuningDashGO);
+            UnityEngine.Object.DestroyImmediate(tuningTopEndGO);
+            UnityEngine.Object.DestroyImmediate(tuningSpeedGO);
+        }
+
+        // --- Scenario "Save custom tuning": Engine Top End → CUSTOM → restart →
+        // same watercraft restores Top End. Restart is simulated with a fresh
+        // TuningStore over the same SaveServiceStub (the real SaveService of
+        // task 6.4 makes it survive real restarts; assumptions-log 3.4). ---
+        SaveServiceStub stub = new SaveServiceStub();
+        TuningStore store = new TuningStore(stub);
+        Check("Tuning without saved data reads NORMAL",
+            store.Load(1).Mode == TuningPresetMode.Normal && store.Load(1).IsNeutral);
+
+        TuningPreset custom = new TuningPreset
+        {
+            Mode = TuningPresetMode.Custom,
+            EngineDashTopEnd = 1f, // Top End
+        };
+        store.Save(1, custom);
+        Check("Save writes a CUSTOM entry under the per-watercraft key",
+            stub.ContainsKey(TuningStore.KeyFor(1)));
+
+        TuningStore restarted = new TuningStore(stub); // "restart the game"
+        TuningPreset restored = restarted.Load(1);
+        Check("Scenario \"Save custom tuning\": Top End is restored for the same watercraft",
+            restored.IsCustom
+            && Mathf.Approximately(restored.EngineDashTopEnd, 1f)
+            && Mathf.Approximately(restored.HandlingLightHeavy, 0.5f)
+            && Mathf.Approximately(restored.GripLooseTight, 0.5f));
+
+        // Tuning is per watercraft: saving for 2 leaves 1 untouched.
+        restarted.Save(2, new TuningPreset());
+        Check("Per-watercraft tuning: watercraft 2 stays NORMAL, watercraft 1 keeps Top End",
+            restarted.Load(2).Mode == TuningPresetMode.Normal
+            && restarted.Load(1).IsCustom);
+
+        // Missing/corrupt data never crashes and reads NORMAL.
+        stub.Save(TuningStore.KeyFor(3), "garbage|data");
+        Check("Corrupt save data reads as NORMAL",
+            restarted.Load(3).Mode == TuningPresetMode.Normal);
+        Check("Never-saved watercraft reads NORMAL",
+            restarted.Load(99).Mode == TuningPresetMode.Normal);
+
+        // Full round-trip precision (F3 invariant format).
+        TuningPreset roundTrip = new TuningPreset
+        {
+            Mode = TuningPresetMode.Custom,
+            HandlingLightHeavy = 0.123f,
+            EngineDashTopEnd = 0.876f,
+            GripLooseTight = 0.456f,
+        };
+        restarted.Save(4, roundTrip);
+        TuningPreset loaded = restarted.Load(4);
+        Check("CUSTOM axes survive the storage round-trip within 0.001",
+            loaded.IsCustom
+            && Mathf.Abs(loaded.HandlingLightHeavy - 0.123f) <= 0.001f
+            && Mathf.Abs(loaded.EngineDashTopEnd - 0.876f) <= 0.001f
+            && Mathf.Abs(loaded.GripLooseTight - 0.456f) <= 0.001f);
+
+        // Reset and null-save semantics.
+        restarted.ResetToNormal(1);
+        Check("ResetToNormal deletes the entry so the watercraft reads NORMAL",
+            !stub.ContainsKey(TuningStore.KeyFor(1))
+            && restarted.Load(1).Mode == TuningPresetMode.Normal);
+        restarted.Save(5, null);
+        Check("Saving null stores NORMAL",
+            restarted.Load(5).Mode == TuningPresetMode.Normal);
+
+        // The stub seam itself: ISaveService contract.
+        Check("SaveServiceStub Load/Save/Delete/ContainsKey behave as key/value store",
+            stub.Load("x") == null && stub.Save("x", "y") && stub.Load("x") == "y"
+            && stub.ContainsKey("x") && stub.Delete("x") && !stub.ContainsKey("x")
+            && !stub.Delete("x"));
     }
 
     /// <summary>Checks that the PowerLevel setter clamps to 0..MaxPower.</summary>

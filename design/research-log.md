@@ -256,3 +256,34 @@ Rules:
   capped at the spec's 90°/s), power-level-scaled top speed 18→26 m/s, per-frame water
   height sampling for pitch/roll/bobbing, and an airborne/landing transition when a wave
   crest rises ≥1.5 m above the craft (spec scenario "Ride a big wave"). No spec conflict.
+
+## 3.4 — Rider statistics and watercraft tuning (NORMAL/CUSTOM)
+- **Query:** "Wave Race 64" watercraft stats handling engine grip tuning N64 manual
+- **Sources:** https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/12009
+  (Pyro_Vesten FAQ), https://giantbomb.com/wiki/Characters/Ayumi_Stewart (rider wiki page)
+- **Findings:**
+  1. Manual "JET SKI WATERCRAFT PERFORMANCE": 4 riders each rated 1–5 stars on exactly
+     Handling, Acceleration, Grip, Collision Stability and Maximum Speed — the same five
+     axes and range our spec requires (task 3.4). The four WR64 rider names are NOT reused
+     (menu-visual-design spec "Original derivation": original names only).
+  2. Manual "Watercraft Setting": Normal = standard settings, Custom = player adjustments;
+     Engine Dash = "Accelerate quickly – enables quick starts", Top End = "Accelerate slowly
+     – enables a higher maximum speed"; Grip Tight = "Overall speed will decrease, but you
+     are less likely to slip", Loose = "Overall speed will be increased, but you are more
+     likely to slip when turning"; Handling Light = "Turn easily by pushing the Control
+     Stick a small amount", Heavy = "Turning will require you to press the Control Stick
+     far off center".
+  3. GameFAQs FAQ / Giant Bomb: the three tuning gauges have 12 positions with the middle =
+     Normal; Engine trades acceleration against maximum speed, Grip trades slip against
+     speed, and riders are balanced archetypes (e.g. the acceleration/handling specialist
+     has the lowest collision stability and top speed). The FAQ adds that Light handling
+     slightly lowers top speed — third-party detail; our model keeps Handling on yaw only,
+     per the official manual.
+- **Applied:** RiderDefinition carries the five 1–5 rating axes for 4 original riders;
+  TuningPreset models the three axes in the manual's directions (Dash → faster accel /
+  lower top, Top End → slower accel / higher top, Loose → more drift / slightly higher
+  speed, Tight → less drift / slightly lower speed, Light handling → sharper yaw), and the
+  NORMAL preset = every axis at the neutral middle. Top speed stays capped at the spec's
+  26 m/s at MAX power (race-rules spec), so Top End/Loose speed gains apply below the cap.
+  No spec conflict.

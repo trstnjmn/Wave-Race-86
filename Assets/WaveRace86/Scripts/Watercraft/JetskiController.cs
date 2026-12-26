@@ -17,11 +17,19 @@
 //   ride height launches the craft; it keeps its velocity and lands with a
 //   splash (LandingSplash event — the splash FX/audio hook arrives with task 6.3).
 //
+// - Task 3.4 (RiderDefinition/TuningPreset): ApplyRider copies the rider's
+//   1–5 ratings; the MaxSpeed rating scales the cruise→top-speed band (the top
+//   endpoint hard-capped at 26 m/s, race-rules spec), the Acceleration rating
+//   scales the acceleration, and the active TuningPreset multiplies yaw (still
+//   capped at 90°/s), acceleration, top speed and drift. Everything is neutral
+//   (factor 1.0) at rating 3 / the NORMAL preset, so the task 3.3 baseline and
+//   the spec's 18/26 m/s anchors hold for the default rider.
+//
 // Headless-testable (design/autonomous-run.md): batch mode never runs Update, so
 // every transition lives in the public Tick(dt) entry point (same pattern as
 // RaceManager, task 2.4). Movement is kinematic (no Rigidbody): deterministic and
 // physics-independent; the race trigger adapters (task 2.3) live on their own
-// colliders. Assumptions are logged in design/assumptions-log.md (task 3.3).
+// colliders. Assumptions are logged in design/assumptions-log.md (tasks 3.3/3.4).
 
 using System;
 using UnityEngine;
@@ -73,9 +81,24 @@ namespace WaveRace86
         [Tooltip("Rider Grip rating 1–5 (RiderDefinition, task 3.4). Default 3.")]
         [Range(1, 5)] public int GripRating = 3;
 
+        [Tooltip("Rider MaxSpeed rating 1–5 (RiderDefinition, task 3.4). Scales the " +
+                 "cruise→top-speed band; neutral 3 keeps the spec's 18/26 m/s.")]
+        [Range(1, 5)] public int MaxSpeedRating = 3;
+
+        [Tooltip("Rider Acceleration rating 1–5 (RiderDefinition, task 3.4). Neutral 3 " +
+                 "keeps the base acceleration.")]
+        [Range(1, 5)] public int AccelerationRating = 3;
+
+        [Tooltip("Rider Collision Stability rating 1–5 (RiderDefinition, task 3.4). " +
+                 "Carried for the collision reactions of tasks 4.4/6.x — no collision " +
+                 "code exists in group 3 yet (assumptions-log 3.4).")]
+        [Range(1, 5)] public int CollisionStabilityRating = 3;
+
         [Tooltip("Input abstraction (IInputSource, task 1.5). Null reads neutral " +
                  "steering — the craft still accelerates automatically.")]
         public IInputSource Input;
+
+        private TuningPreset tuning = TuningPreset.Normal;
 
         private int powerLevel;
         private float verticalVelocity;
@@ -119,12 +142,78 @@ namespace WaveRace86
 
         /// <summary>
         /// Top speed for an engine power level: 18 m/s at power 0 (cruise),
-        /// 26 m/s at MAX power (5), linear in between (task 3.3).
+        /// 26 m/s at MAX power (5), linear in between (task 3.3). Neutral
+        /// baseline for the default rider rating 3 / the NORMAL tuning.
         /// </summary>
         public static float TopSpeedForPower(int power)
         {
             float t = Mathf.Clamp01(power / (float)Constants.MaxPower);
             return Mathf.Lerp(Constants.CruiseSpeed, Constants.MaxSpeed, t);
+        }
+
+        /// <summary>
+        /// Copies a rider's 1–5 ratings onto this controller (task 3.4). Ratings
+        /// are clamped to the legal range. Collision Stability is carried for the
+        /// collision reactions of tasks 4.4/6.x (no collision code in group 3).
+        /// </summary>
+        public void ApplyRider(RiderDefinition rider)
+        {
+            if (rider == null)
+            {
+                return;
+            }
+            HandlingRating = RiderDefinition.ClampRating(rider.Handling);
+            GripRating = RiderDefinition.ClampRating(rider.Grip);
+            CollisionStabilityRating = RiderDefinition.ClampRating(rider.CollisionStability);
+            MaxSpeedRating = RiderDefinition.ClampRating(rider.MaxSpeed);
+            AccelerationRating = RiderDefinition.ClampRating(rider.Acceleration);
+        }
+
+        /// <summary>
+        /// Sets the active watercraft tuning (task 3.4). Null falls back to the
+        /// NORMAL preset, so the craft is never left without a tuning.
+        /// </summary>
+        public void ApplyTuning(TuningPreset preset)
+        {
+            tuning = preset ?? TuningPreset.Normal;
+        }
+
+        /// <summary>The active tuning preset (read-only; set via
+        /// <see cref="ApplyTuning"/>).</summary>
+        public TuningPreset Tuning => tuning;
+
+        /// <summary>Rider MaxSpeed rating scaling of the whole cruise→top-speed
+        /// band: 0.92 / 1.00 / 1.08 for ratings 1 / 3 / 5 (assumptions-log 3.4).
+        /// Neutral 3 keeps the spec's 18/26 m/s anchors exactly.</summary>
+        private float RiderSpeedBandFactor => 1f + (MaxSpeedRating - 3) * 0.04f;
+
+        /// <summary>Rider Acceleration rating scaling: 0.8–1.2 for ratings 1–5
+        /// (±0.1 per rating step from the neutral 3).</summary>
+        private float RiderAccelerationFactor => 1f + (AccelerationRating - 3) * 0.1f;
+
+        /// <summary>
+        /// Target speed for the current power level and rider: the 18→26 m/s band
+        /// scaled by the MaxSpeed rating (the top endpoint hard-capped at
+        /// Constants.MaxSpeed, race-rules spec) and the tuning's TopSpeedFactor
+        /// (assumptions-log 3.4).
+        /// </summary>
+        public float CurrentTargetSpeed => CurrentTargetSpeedAt(powerLevel);
+
+        /// <summary>
+        /// Target speed for an explicit engine power level (self-test helper for
+        /// the rider/tuning speed model; same computation as
+        /// <see cref="CurrentTargetSpeed"/>). The 18→26 m/s power band is scaled
+        /// uniformly by the rider's MaxSpeed rating and the tuning's
+        /// TopSpeedFactor, so the neutral rider/NORMAL tuning reproduces
+        /// <see cref="TopSpeedForPower"/> exactly; the MAX endpoint is hard-capped
+        /// at Constants.MaxSpeed (race-rules spec), which is why Top End/Loose
+        /// speed gains show below MAX power.
+        /// </summary>
+        public float CurrentTargetSpeedAt(int power)
+        {
+            return Mathf.Min(
+                Constants.MaxSpeed,
+                TopSpeedForPower(power) * RiderSpeedBandFactor * tuning.TopSpeedFactor);
         }
 
         private void Update()
@@ -149,10 +238,11 @@ namespace WaveRace86
                 ? Vector2.ClampMagnitude(Input.Steer, 1f)
                 : Vector2.zero;
 
-            // --- Yaw: proportional to steering, scaled by Handling+Grip, capped ---
+            // --- Yaw: proportional to steering, scaled by Handling+Grip and the
+            // tuning's handling axis (Light turns sharper), capped at 90°/s ---
             float ratingFactor = Mathf.Clamp((HandlingRating + GripRating) / 6f, 0.2f, 1f);
             float yawRate = Mathf.Min(
-                MaxYawRateDegPerSec * Mathf.Abs(steer.x) * ratingFactor,
+                MaxYawRateDegPerSec * Mathf.Abs(steer.x) * ratingFactor * tuning.YawFactor,
                 MaxYawRateDegPerSec);
             if (yawRate > 0f)
             {
@@ -170,13 +260,15 @@ namespace WaveRace86
 
             if (!IsAirborne)
             {
-                // --- Automatic acceleration toward the power-scaled target speed ---
-                float targetSpeed = TopSpeedForPower(powerLevel);
-                Speed = Mathf.MoveTowards(Speed, targetSpeed, acceleration * dt);
+                // --- Automatic acceleration toward the power/rider/tuning target ---
+                float targetSpeed = CurrentTargetSpeed;
+                float accel = acceleration * RiderAccelerationFactor * tuning.AccelerationFactor;
+                Speed = Mathf.MoveTowards(Speed, targetSpeed, accel * dt);
 
-                // --- Lateral drift: loose grip slides outward in a turn ---
+                // --- Lateral drift: loose grip slides outward in a turn; the
+                // tuning's grip axis scales the slide (Loose slips more) ---
                 CurrentDriftSpeed = -steer.x * MaxDriftSpeed *
-                                    (1f - Mathf.Clamp01(GripRating / 5f));
+                                    (1f - Mathf.Clamp01(GripRating / 5f)) * tuning.DriftFactor;
                 pos += flatForward * (Speed * dt) + flatRight * (CurrentDriftSpeed * dt);
 
                 // --- Ride the visible surface (WaterHeight, design.md §4) ---

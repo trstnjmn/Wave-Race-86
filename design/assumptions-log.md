@@ -419,3 +419,103 @@ itself instead of asking the user. Format per entry:
 - **Source:** `specs/watercraft-control/spec.md` "Water surface coupling" scenario;
   `design/research-log.md` 3.3 entry; `design.md` Decision 4 (coupling contract).
 - **Task:** 3.3
+
+## 2026-12-26 15:36 — Rider roster: names and rating spread
+- **Decision:** The spec fixes "4 selectable riders" with five 1–5 ratings but no names or
+  values. Original names (not Wave Race 64 characters, per the menu-visual-design spec):
+  Kai (id 1, all-rounder 3/3/3/3/3), Mira (id 2, cornerer: Handling 5, Grip 4,
+  CollisionStability 2, MaxSpeed 2, Acceleration 3), Rex (id 3, speed brawler: Handling 1,
+  Grip 2, CollisionStability 5, MaxSpeed 5, Acceleration 3), Sunny (id 4, grip technician:
+  Handling 4, Grip 5, CollisionStability 3, MaxSpeed 3, Acceleration 2). Order in each
+  tuple: Handling/Grip/CollisionStability/MaxSpeed/Acceleration. The spread covers
+  Handling 1–5 so the spec scenario "Compare riders" (Handling 5 vs Handling 1) is
+  literally satisfiable. RiderId doubles as the watercraft id for tuning persistence
+  (1:1 rider↔watercraft pairing per the Watercraft Select layout).
+- **Source:** `specs/watercraft-control/spec.md` "Rider statistics"; research-log 3.4
+  (manual: 4 riders, five 1–5 star axes, balanced archetypes); design.md Decision 5
+  (hull schemes white/red, blue/purple, dark/checkered, red/yellow pair with ids 1–4).
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — Rider/tuning speed model under the 26 m/s MAX-power cap
+- **Decision:** The race-rules spec says each power level "MUST increase top speed up to
+  a maximum of 26 m/s at MAX", so no rider or tuning setting may push top speed above
+  Constants.MaxSpeed (26). Model: the rider's MaxSpeed rating scales the whole
+  cruise→max band by `1 + (rating - 3) * 0.04` (0.92 / 1.00 / 1.08 for ratings 1 / 3 / 5),
+  the max endpoint is hard-capped at 26, and tuning factors scale the max endpoint only
+  (capped) while the Engine axis scales acceleration. The neutral rating 3 reproduces the
+  spec anchors exactly: 18 m/s cruise, 26 m/s at MAX, linear in between — so the task 3.3
+  self-tests and the "Automatic acceleration" scenario hold for the default rider.
+- **Source:** `specs/race-rules/spec.md` "Engine power" (26 m/s at MAX);
+  `specs/watercraft-control/spec.md` "Automatic acceleration" (18 m/s base cruise);
+  research-log 3.4 (WR64: Top End = higher max, Dash = quick starts).
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — Tuning effect multipliers and the yaw cap
+- **Decision:** Each axis is a 0..1 value (0 = Light/Dash/Loose end, 1 = Heavy/Tight/Top
+  End end); NORMAL = all axes 0.5. Pure effect factors, all exactly 1.0 at NORMAL:
+  YawFactor = Lerp(1.2, 0.8, Handling) (Light turns sharper), AccelerationFactor =
+  Lerp(1.2, 0.8, Engine) (Dash accelerates quicker), TopSpeedFactor =
+  Lerp(0.85, 1.15, Engine) * Lerp(1.03, 0.97, Grip) (Top End/Loose raise the cap-bound
+  top speed, Dash/Tight lower it), DriftFactor = Lerp(1.3, 0.7, Grip) (Loose slips more).
+  Yaw stays hard-capped at 90°/s (JetskiController.MaxYawRateDegPerSec) regardless of
+  tuning — the "Steering and grip" spec makes 90°/s a maximum. Following the official
+  manual, Handling affects yaw only; the FAQ's "Light handling lowers top speed" detail is
+  not modelled.
+- **Source:** `specs/watercraft-control/spec.md` "Steering and grip" and "Watercraft
+  tuning"; research-log 3.4 (manual Watercraft Setting descriptions).
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — CollisionStability is data-only in group 3
+- **Decision:** The five ratings MUST "affect control behavior", but Collision Stability
+  governs collision reactions, and no collision-reaction code exists yet in group 3 (the
+  AI collision model arrives with task 4.4 and the player collision reaction with group 6;
+  ai-opponents spec: "AI opponents SHALL use the same Collision Stability rating").
+  RiderDefinition carries the rating and JetskiController exposes it via ApplyRider for
+  those tasks to consume; the 3.4 self-test asserts it is carried and clamped, not a
+  physical effect. The four control ratings (Handling, Grip, MaxSpeed, Acceleration) are
+  fully wired into JetskiController behaviour now.
+- **Source:** `specs/watercraft-control/spec.md` "Rider statistics";
+  `specs/ai-opponents/spec.md` "Collision stability"; tasks.md 4.4/6.x.
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — SaveServiceStub semantics and the persistence seam
+- **Decision:** Task 3.4 needs persistence "via SaveServiceStub that is swapped for the
+  real one in group 6" (task 6.4 implements Scripts/Core/SaveService.cs, JSON in
+  persistentDataPath). Seam: a minimal `ISaveService` (Load/Save/Delete/ContainsKey on
+  string keys) in Scripts/Core/SaveServiceStub.cs, with SaveServiceStub as an in-memory
+  implementation. TuningStore (TuningPreset.cs) takes an ISaveService, keys custom tuning
+  per watercraft (`tuning/watercraft-<id>`), and falls back to NORMAL on missing/corrupt
+  data. The self-test simulates a session restart by building a new TuningStore over the
+  same stub instance; real cross-session persistence arrives with the 6.4 SaveService.
+  CUSTOM values serialize as `CUSTOM|<h>|<e>|<g>` (invariant, 3 decimals), NORMAL as
+  `NORMAL`.
+- **Source:** tasks.md 3.4 and 6.4; `specs/watercraft-control/spec.md` "Watercraft
+  tuning" scenario "Save custom tuning"; design.md Decision 2 (SaveService in Core/).
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — RiderDefinition as ScriptableObject with a code roster
+- **Decision:** design.md Decision 2 keeps rider data as ScriptableObjects ("editable and
+  diffable"), so RiderDefinition is a ScriptableObject. No .asset files are authored in
+  group 3; the four default riders are created in code via `ScriptableObject.CreateInstance`
+  (headless-safe in batch mode) and serve as the testable source of truth until the art
+  tasks (5.1) and the Watercraft Select screen (6.7) author assets under
+  `Assets/WaveRace86/Resources/Riders/`. Ratings are clamped to 1–5 on apply.
+- **Source:** design.md Decisions 2 and 5; tasks.md 3.4/5.1/6.7.
+- **Task:** 3.4
+
+## 2026-12-26 15:36 — Clarification: exact implemented speed formula (task 3.4)
+- **Decision:** Implementing the earlier 3.4 entries literally ("tuning factors
+  scale the max endpoint only") would make Top End/Loose gains vanish entirely,
+  because the power band's max endpoint is already the 26 m/s cap. Implemented
+  formula instead: `CurrentTargetSpeedAt(power) = Min(26, TopSpeedForPower(power)
+  * riderBand * tuning.TopSpeedFactor)` with `riderBand = 1 + (MaxSpeedRating-3)
+  * 0.04`. This scales the whole 18→26 band uniformly (so the neutral rider/NORMAL
+  tuning reproduces TopSpeedForPower exactly at every power level, keeping the
+  task 3.3 anchors), hard-caps at 26 m/s at every level (race-rules/AI specs), and
+  lets Top End/Loose gains show at power < 5 ("below the cap"). Dash lowers the
+  whole band including the 18 m/s cruise target — consistent with the manual's
+  engine trade-off (Dash = quick starts, lower top speed); the "Automatic
+  acceleration" 18 m/s requirement holds for the default rider/NORMAL tuning.
+- **Source:** `specs/race-rules/spec.md` "Engine power"; research-log 3.4
+  (manual Watercraft Setting); implementation in Scripts/Watercraft/JetskiController.cs.
+- **Task:** 3.4
