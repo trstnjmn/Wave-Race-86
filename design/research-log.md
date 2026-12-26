@@ -522,3 +522,35 @@ Rules:
   Simple Beach Models FBXs + flat materials, Farland Skies sky/sun/moon/star
   PNG textures. No .cs files, no whole packs, no controllers/scripts (the
   Farland Skies scripts have known compile errors). No spec conflict.
+
+## Task 5.4 — art bible: palette, jetski/rider shapes, reference mapping
+
+- **Date:** 2026-12-26
+- **Queries:**
+  1. "Wave Race 64 jetski color schemes rider designs four racers art style"
+  2. "Wave Race 64 N64 graphics low poly flat shaded saturated colors visual style analysis"
+- **Sources:**
+  - https://games.davenportz.com/nintendo/n64/Wave-Race-64.php
+  - https://en.wikipedia.org/wiki/Wave_Race_64
+  - https://gamefaqs.gamespot.com/n64/199278-wave-race-64/reviews/130385
+- **Findings:**
+  1. WR64's four riders each have a default and a "special" outfit, and each
+     jetski carries a matching two-tone scheme (e.g. green/blue rider on a
+     mostly-blue ski with red trim; pink rider on a pink/yellow ski) — this
+     confirms our design of 4 distinct rider color blocks paired with 4
+     two-tone hulls, and that per-rider suit+craft color pairing is the
+     franchise-consistent way to tell riders apart.
+  2. WR64 was praised for "clean waters" and textured polygons (Wikipedia
+     reception; GameFAQs "one of the better looking N64 games"); N64-era style
+     readers summarize it as saturated colors + low polycount + flat shading —
+     matching our spec's "faceted flat-shaded geometry, readable saturated
+     colors, no photoreal textures".
+  3. WR64 mood references describe turquoise water, big exaggerated splash
+     trails and a dreamy sunset sky — consistent with `stunts.jpg`'s sunset
+     mood used for the rider pose references.
+- **Applied:** The art bible documents the palette actually baked into
+  MeshGenerator.cs (sampled from the reference stickers/label, original RGBs),
+  the hull/rider/prop shape derivations and the per-asset reference-image
+  mapping. Finding 1 confirms the hull↔rider pairing already implemented in
+  5.1; no spec conflict. "Special outfit" alternate colorways are not in the
+  specs, so they are noted as a future option only.
