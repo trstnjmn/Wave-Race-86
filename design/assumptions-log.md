@@ -225,3 +225,34 @@ itself instead of asking the user. Format per entry:
   `openspec/changes/build-wave-race-86/specs/race-rules/spec.md`;
   `openspec/changes/build-wave-race-86/design.md` Decision 3.
 - **Task:** 2.3 (also relevant to 2.4 RaceManager, 3.3 JetskiController tag, 4.1 course boundary)
+
+## 2026-12-26 14:40 — Task 2.4: first-race grid, countdown duration and race-end semantics
+- **Question:** (1) The manual says "In the first race, the player always starts last"
+  while the spec says the player starts from pole — which wins? (2) How long is the
+  start countdown? (3) When does the race end if other racers have not finished yet,
+  and how are they ordered for the next grid?
+- **Decision:**
+  1. The spec wins: `RaceManager.SetupRace` puts the player on pole in the first race
+     (no previous finish order) and uses the previous finish order afterwards
+     (specs/race-rules "Laps and start position": "the starting grid SHALL follow the
+     previous race's finishing order, with the player starting from pole in the first
+     race"). The WR64 manual's "player starts last" is a design-reference fact only
+     (research-log 2.4); a later change may revisit it, but specs are binding.
+  2. Countdown duration is not specified anywhere, so `CountdownSeconds` defaults to
+     3 s ("3, 2, 1, GO" per research-log 2.4) and is an inspector-settable field;
+     `CountdownChanged(seconds)` fires for 3, 2, 1 and `CountdownFinished` fires at
+     GO. This is an assumption, not a spec value.
+  3. The race ends for the driver as soon as the PLAYER's `RaceState.Outcome` leaves
+     `Racing` (Finished → finish result; Retired by 5th miss or Course Out → RETIRE
+     result, 0 points). The final order is built in three groups, each in grid order
+     (deterministic): finishers by completion, then riders still racing, then retired
+     riders — so a retired rider never scores ahead of riders still on the course
+     (their `Outcome` stays non-Finished, `ComputePoints()` still awards 0). Real AI
+     progress tracking is task 4.4; this keeps the 2.4 driver headless and testable.
+     Because every racer is always listed in the finish order, the next race's grid
+     always contains the full roster (retired/DNF riders simply start further back).
+- **Source:** `openspec/changes/build-wave-race-86/specs/race-rules/spec.md`
+  ("Laps and start position", "Miss penalty and disqualification", "Course Out
+  counter"); `design.md` Decision 3; `design/research-log.md` entry 2.4 (manual
+  start-position/rocket-start text, Davenport guide + playthrough "3 2 1 go").
+- **Task:** 2.4 (race-end ordering also relevant to 4.4 AiRacer and 6.1 SceneBuilder)

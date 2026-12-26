@@ -49,6 +49,10 @@ public static class WaveRace86SelfTest
         // Task 2.3: trigger adapters forward synthetic events to RaceState.
         CheckRaceAdapters();
 
+        // Task 2.4: RaceManager driver — grid from previous finish order, countdown,
+        // finish/RETIRE result.
+        CheckRaceManager();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -569,6 +573,150 @@ public static class WaveRace86SelfTest
         finally
         {
             UnityEngine.Object.DestroyImmediate(go);
+        }
+    }
+
+    /// <summary>Task 2.4: the RaceManager driver — first-race grid with the player on
+    /// pole, grid from the previous finish order (spec "Grid after a second place"),
+    /// the 3-2-1-GO countdown and the finish/RETIRE result. Batch mode never runs
+    /// Update, so every transition is driven through Tick(dt) with synthetic deltas;
+    /// the assumptions (3 s countdown, three-group finish order) are logged in
+    /// design/assumptions-log.md (task 2.4 entry).</summary>
+    private static void CheckRaceManager()
+    {
+        GameObject go = new GameObject("RaceManagerSelfTest");
+        try
+        {
+            RaceManager mgr = go.AddComponent<RaceManager>();
+            Check("RaceManager starts NotStarted", mgr.Phase == RacePhase.NotStarted);
+
+            // First race: player on pole, rest of the roster behind in roster order.
+            mgr.SetupRace(new int[] { 1, 2, 3, 4 }, playerRacerId: 3);
+            Check("First race puts the player on pole",
+                mgr.Phase == RacePhase.Countdown && mgr.GridOrder.Count == 4
+                && mgr.GridOrder[0] == 3 && mgr.GridOrder[1] == 1
+                && mgr.GridOrder[2] == 2 && mgr.GridOrder[3] == 4);
+            Check("Default countdown is 3 seconds",
+                Mathf.Approximately(mgr.CountdownSeconds, 3f));
+            Check("Player state exists with 3 laps and is racing",
+                mgr.PlayerState != null && mgr.PlayerState.LapCount == 3
+                && mgr.PlayerState.Outcome == RaceOutcome.Racing);
+            Check("RacerState lookup finds registered and unknown riders",
+                mgr.RacerState(1) != null && mgr.RacerState(99) == null);
+
+            // Invalid setup (player missing from the roster) leaves the race stopped.
+            mgr.SetupRace(new int[] { 1, 2 }, playerRacerId: 9);
+            Check("Setup without the player in the roster stays NotStarted",
+                mgr.Phase == RacePhase.NotStarted && mgr.PlayerState == null);
+            mgr.SetupRace(new int[] { 1, 2, 3, 4 }, playerRacerId: 3); // valid again
+
+            // Countdown shows 3, 2, 1 in order, then ends at GO.
+            System.Collections.Generic.List<int> shown = new System.Collections.Generic.List<int>();
+            bool countdownFinished = false;
+            mgr.CountdownChanged += seconds => shown.Add(seconds);
+            mgr.CountdownFinished += () => countdownFinished = true;
+            mgr.Tick(0.1f); // 2.9 s left → shows 3
+            mgr.Tick(1f);   // 1.9 s left → shows 2
+            mgr.Tick(1f);   // 0.9 s left → shows 1
+            Check("Countdown shows 3, 2, 1 in order",
+                shown.Count == 3 && shown[0] == 3 && shown[1] == 2 && shown[2] == 1);
+            Check("Countdown does not end early",
+                !countdownFinished && mgr.Phase == RacePhase.Countdown);
+            mgr.Tick(0.9f); // 0 s left → GO
+            Check("Countdown ends at GO and the race is live",
+                countdownFinished && mgr.Phase == RacePhase.Racing);
+            mgr.Tick(1f);
+            Check("Ticking after GO keeps racing without re-showing countdown",
+                mgr.Phase == RacePhase.Racing && shown.Count == 3);
+
+            // A rival finishes before the player: the race keeps running until the
+            // player's outcome ends it.
+            RaceState rival = mgr.RacerState(1);
+            for (int i = 0; i < 3; i++)
+            {
+                rival.RegisterLap();
+            }
+            mgr.Tick(0.016f);
+            Check("Rival finishing first does not end the race",
+                mgr.Phase == RacePhase.Racing && mgr.PlayerState.Outcome == RaceOutcome.Racing);
+
+            // Player completes 3 laps → race ends with a finish result (2nd place).
+            RacePhase endedPhase = RacePhase.NotStarted;
+            int endedPosition = -1;
+            mgr.RaceEnded += (phase, position) =>
+            {
+                endedPhase = phase;
+                endedPosition = position;
+            };
+            for (int i = 0; i < 3; i++)
+            {
+                mgr.PlayerState.RegisterLap();
+            }
+            mgr.Tick(0.016f);
+            Check("Player finishing 2nd ends the race (Finished)",
+                mgr.Phase == RacePhase.Finished && mgr.PlayerFinishPosition == 2);
+            Check("RaceEnded reports Finished and the player's position",
+                endedPhase == RacePhase.Finished && endedPosition == 2);
+            Check("Finish order: rival first, player second, unfinished riders in grid order",
+                mgr.FinishOrder.Length == 4
+                && mgr.FinishOrder[0] == 1 && mgr.FinishOrder[1] == 3
+                && mgr.FinishOrder[2] == 2 && mgr.FinishOrder[3] == 4);
+            Check("Second place awards 4 points", mgr.PlayerPoints == 4);
+            mgr.Tick(1f);
+            Check("Ticking after the race end is inert",
+                mgr.Phase == RacePhase.Finished && mgr.FinishOrder.Length == 4);
+
+            // Scenario "Grid after a second place": the next grid follows the
+            // previous finish order, so the player starts 2nd.
+            mgr.SetupRace(new int[] { 1, 2, 3, 4 }, playerRacerId: 3,
+                previousFinishOrder: mgr.FinishOrder);
+            Check("Next grid follows the previous finish order (player starts 2nd)",
+                mgr.GridOrder[0] == 1 && mgr.GridOrder[1] == 3
+                && mgr.GridOrder[2] == 2 && mgr.GridOrder[3] == 4
+                && mgr.Phase == RacePhase.Countdown && mgr.PlayerState.Outcome == RaceOutcome.Racing);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        // RETIRE results: 5th miss and Course Out both end the race with 0 points.
+        GameObject retireGO = new GameObject("RaceManagerRetireSelfTest");
+        try
+        {
+            RaceManager mgr = retireGO.AddComponent<RaceManager>();
+            mgr.SetupRace(new int[] { 1, 2 }, playerRacerId: 1);
+            mgr.Tick(mgr.CountdownSeconds + 0.1f); // one big delta skips the countdown
+            Check("A single large tick skips the countdown to Racing",
+                mgr.Phase == RacePhase.Racing);
+
+            // Scenario "Fifth miss": disqualification with a RETIRE result.
+            for (int i = 0; i < Constants.MissLimit; i++)
+            {
+                mgr.PlayerState.RegisterBuoyPass(BuoyKind.Red, BuoySide.Right); // wrong side
+            }
+            mgr.Tick(0.016f);
+            Check("Fifth miss retires the player (RETIRE, 0 points)",
+                mgr.Phase == RacePhase.Retired && mgr.PlayerPoints == 0);
+            Check("Retired rider starts the next race behind the rider still racing",
+                mgr.FinishOrder.Length == 2
+                && mgr.FinishOrder[0] == 2 && mgr.FinishOrder[1] == 1
+                && mgr.PlayerFinishPosition == 2);
+
+            // Scenario "Fail to return": Course Out retires with 0 points.
+            mgr.SetupRace(new int[] { 1, 2 }, playerRacerId: 1);
+            mgr.Tick(mgr.CountdownSeconds + 0.1f);
+            for (int i = 0; i < Constants.CourseOutCount; i++)
+            {
+                mgr.PlayerState.TickCourseOut(false);
+            }
+            mgr.Tick(0.016f);
+            Check("Course Out retires the player (RETIRE, 0 points)",
+                mgr.Phase == RacePhase.Retired && mgr.PlayerPoints == 0);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(retireGO);
         }
     }
 

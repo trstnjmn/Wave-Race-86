@@ -168,3 +168,30 @@ Rules:
   design/assumptions-log.md; `BuoyPassage` computes the buoy's side from its lateral
   offset in the craft's local frame and forwards `RaceState.RegisterBuoyPass`. No spec
   change; adapter details logged in assumptions-log.md (task 2.3).
+
+## 2.4 — Race start: start grid, countdown and finish/RETIRE
+- **Query:** "Wave Race 64" race start countdown "3" "2" "1" GO jetski start line;
+  "Wave Race 64" manual starting position pole position previous race finish order
+- **Sources:** https://archive.org/download/N64Manuals/Wave%20Race%2064_hocr.html
+  (manual text), https://games.davenportz.com/nintendo/n64/Wave-Race-64.php (strategy
+  guide), https://youtu.be/FiI5GZHRIeg (playthrough audio: "3 2 1 go" at each race start)
+- **Findings:**
+  1. Manual ("Start Position"): "This will change depending on the finishing order of
+     the previous race. The character that came in first place will start from the pole
+     position. In the first race, the player always starts last." — grid follows the
+     previous finish order confirms the spec, but the manual puts the player LAST in the
+     first race while our spec says the player starts from pole; the spec wins
+     (conflict logged in design/assumptions-log.md, task 2.4).
+  2. Davenport guide + playthrough: the race begins with a start signal light and the
+     commentator counting "3, 2, 1, GO"; pressing accelerate right at "GO" gives the
+     fastest launch — the countdown is a short (~3 s) 3-2-1-GO before racing starts.
+  3. Manual ("Rocket Start"): "press the A Button as the start signal light turns green.
+     Time it correctly and the engine's power level will increase (Level Up) to Max
+     Power." — the countdown's end (GO) is the hook for a launch bonus; that gameplay
+     hook belongs to JetskiController (task 3.3), not to the RaceManager driver.
+- **Applied:** `RaceManager` runs a 3-2-1 countdown (`CountdownSeconds` = 3 s default,
+  assumption — the spec fixes no duration), raises `CountdownFinished` at GO, seeds the
+  next grid from the previous finish order and ends the race with the player's
+  Finished/RETIRE result. The manual's "player starts last" first-race rule is NOT
+  applied (spec: player from pole); the rocket-start hook is deferred to task 3.3.
+  No spec change.

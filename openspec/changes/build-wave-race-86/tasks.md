@@ -22,7 +22,7 @@ Research is design reference only and never changes these specs.
 - [x] 2.1 Implement `Scripts/Race/RaceState.cs` with `RegisterBuoyPass`, `RegisterLap`, `TickCourseOut`, `ApplyFinishOrder` and power/miss/lap fields per `race-rules/spec.md`; extend `WaveRace86SelfTest.Run` with cases for correct/wrong red/yellow passes, MAX power at 5, 5th miss DQ, lap count and course-out return/fail; verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` reports 0 failures.
 - [x] 2.2 Implement `Scripts/Race/Scoring.cs` with 7/4/2/1/0 points and the Normal (1,2,4,8,12,16), Hard (2,4,6,10,14,21,28) and Expert (2,4,8,12,16,23,30,37) advancement tables plus tie-break; add self-test cases and verify `WaveRace86SelfTest.Run` passes.
 - [x] 2.3 Implement `Scripts/Race/BuoyPassage.cs`, `LapTracker.cs`, `CourseOutTracker.cs` as thin trigger adapters calling `RaceState`; add a self-test that feeds synthetic events through them and verify `WaveRace86SelfTest.Run` passes.
-- [ ] 2.4 Implement `Scripts/Race/RaceManager.cs` (MonoBehaviour driver, start grid from previous finish order, countdown, finish/RETIRE result); verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes and a compile log has no errors.
+- [x] 2.4 Implement `Scripts/Race/RaceManager.cs` (MonoBehaviour driver, start grid from previous finish order, countdown, finish/RETIRE result); verify `unity run . --timeout 300 -- -nographics -executeMethod WaveRace86SelfTest.Run` passes and a compile log has no errors.
 
 ## 3. LowPoly Water and watercraft control
 
