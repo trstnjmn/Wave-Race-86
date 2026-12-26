@@ -804,3 +804,20 @@ itself instead of asking the user. Format per entry:
   mesh generation"; design/references/boje links.png, boje_rechts.png;
   MeshGenerator.cs 5.1 vertex-color builder.
 - **Task:** 5.2
+
+## 2026-12-26 — Task 5.3: duplicate beach material names
+
+- **Question:** `Simple Beach Models` has several same-named materials in
+  different prop folders (e.g. `Red.mat` in Ball/Lifebuoy/Starfish,
+  `Green_2.mat` in three folders) with different contents; flattening them
+  into one folder would lose materials to name collisions.
+- **Decision:** mirror the source layout — FBXs flat in
+  `Assets/WaveRace86/Art/BeachProps/`, materials in per-prop subfolders
+  `BeachProps/Materials/<PropName>/`. Each `.mat` keeps its original `.meta`
+  (GUID) so texture/shader references stay intact; same for rock colorsheets,
+  the fish atlas and Farland Skies sky textures. Only `.fbx`/`.dae`/`.png`/
+  `.mat` files copied — no `.cs`, no prefabs, no controllers, no whole packs
+  (Farland Skies scripts stay out).
+- **Source:** task 5.3; specs/art-assets/spec.md "Selective library import";
+  design/reference-index.md Farland Skies warning.
+- **Task:** 5.3

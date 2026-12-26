@@ -500,3 +500,25 @@ Rules:
   Semantics follow `design/references/boje links.png` / `boje_rechts.png`
   (yellow L + left arrow, red R + right arrow, pink perimeter spheres).
   No spec conflict.
+
+## Task 5.3 — selective library import (rocks, fish, beach props, sky textures)
+
+- **Date:** 2026-12-26
+- **Queries:**
+  1. "Wave Race 64 course environment rocks islands beach scenery decoration"
+  2. "Wave Race 64 rocks obstacles course scenery palm trees cliffs"
+- **Sources:**
+  - https://www.facebook.com/100095238551414/ (Wave Race 64 VR playthrough description)
+  - https://thevirtuaplanet.com/2022/07/31/ranking-every-beach-in-wave-race/
+- **Findings:**
+  1. WR64 courses sit in an open-ocean setting with distant tropical islands,
+     palm trees and boats in the background under a partly cloudy sky — the
+     shoreline decoration is what sells the beach vibe.
+  2. The beach-style courses read as "tropical island vibe" (coral reef,
+     turtles only in the sequel), so palms/parasols/rocks/fish are on-style
+     environment dressing rather than gameplay obstacles.
+- **Applied:** Imported individual low-poly assets only — Low Poly Rock Pack
+  DAEs + colorsheet materials, Fish PolyPack FBXs + atlas material,
+  Simple Beach Models FBXs + flat materials, Farland Skies sky/sun/moon/star
+  PNG textures. No .cs files, no whole packs, no controllers/scripts (the
+  Farland Skies scripts have known compile errors). No spec conflict.
