@@ -357,3 +357,65 @@ itself instead of asking the user. Format per entry:
   `[DIAG-BUILD] compID=-602 newMeshID=-604 filterID=-600 filterMeshID=-606`);
   `specs/courses-and-water/spec.md` "Low-poly water surface" (0.05 m gate).
 - **Task:** 3.2
+
+## 2026-12-26 23:05 — JetskiController: kinematic movement + public Tick(dt) entry point
+- **Decision:** JetskiController moves the transform kinematically (no Rigidbody, no
+  physics dependency) and exposes every transition through a public `Tick(float dt)`
+  that `Update` feeds in play mode. Unity batch mode (`-nographics -executeMethod`)
+  never runs Update, so the task 3.3 self-tests (speed, yaw, wave coupling,
+  airborne/landing) drive `Tick(dt)` directly — the same pattern as RaceManager
+  (task 2.4, entry above). Race trigger adapters (2.3) live on their own colliders,
+  so the kinematic craft does not block buoy/lap/course-out detection.
+- **Source:** `openspec/changes/build-wave-race-86/tasks.md` task 3.3;
+  `design/autonomous-run.md` (headless self-test after each task); task 2.4 entry.
+- **Task:** 3.3
+
+## 2026-12-26 23:05 — Top-speed curve between cruise (18) and MAX POWER (26)
+- **Decision:** The spec pins the endpoints only (18 m/s cruise at power 0, 26 m/s at
+  MAX power 5). JetskiController interpolates linearly: `TopSpeedForPower(p) =
+  Lerp(18, 26, clamp01(p/5))`, i.e. 18/19.6/21.2/22.8/24.4/26 for levels 0–5.
+  Acceleration is 10 m/s² so the craft reaches 18 m/s in 1.8 s — inside the spec's
+  "within 2 seconds" window — with no throttle input (spec "Automatic acceleration";
+  the no-Throttle-action decision is already logged in the 1.5 entry above).
+- **Source:** `specs/watercraft-control/spec.md` "Automatic acceleration";
+  `Scripts/Core/Constants.cs` (CruiseSpeed 18, MaxSpeed 26, MaxPower 5).
+- **Task:** 3.3
+
+## 2026-12-26 23:05 — Yaw scaling with rider Handling/Grip before RiderDefinition exists
+- **Decision:** The spec requires yaw "MUST scale with the selected rider's Handling
+  and Grip ratings", but RiderDefinition arrives with task 3.4. JetskiController
+  carries `HandlingRating`/`GripRating` int fields (1–5, default 3) and scales the
+  yaw rate by `(Handling + Grip) / 6`, clamped to [0.2, 1], with a hard cap of the
+  spec's 90°/s. At the default 3/3 a full-lock turn yields exactly 90°/s — the spec
+  scenario "Full lock turn ... no more than 90 degrees" holds with equality — and
+  lower ratings turn visibly slower. Task 3.4 will feed the real rider ratings in.
+- **Source:** `specs/watercraft-control/spec.md` "Steering and grip";
+  `openspec/changes/build-wave-race-86/tasks.md` tasks 3.3/3.4.
+- **Task:** 3.3
+
+## 2026-12-26 23:05 — Lateral drift model for the Grip rating
+- **Decision:** The spec scenario only requires that a full-lock turn "drifts
+  laterally according to the Grip rating". Model: drift speed =
+  `-steer.x * MaxDriftSpeed(4 m/s) * (1 - Grip/5)`, applied along the craft's right
+  axis — negative (outward/left of a right turn) like a real watercraft's slide,
+  zero at Tight grip (5), strongest at loose grip. Exposed as `CurrentDriftSpeed`
+  for the self-test; the tuning axis Loose↔Tight (task 3.4) may scale it further.
+- **Source:** `specs/watercraft-control/spec.md` "Steering and grip" scenario;
+  research-log 3.3 (WR64 manual: grip = water resistance, loose = more slip).
+- **Task:** 3.3
+
+## 2026-12-26 23:05 — Airborne/landing transition details
+- **Decision:** The spec scenario launches the craft when a wave crest is "at least
+  1.5 m above its current height". Implementation: while grounded the craft rides
+  `WaterHeight.Sample` exactly (y snapped to the surface); each tick it samples the
+  surface `LaunchLookAhead` (3 m, tunable field) metres ahead — if that is ≥1.5 m
+  above the ride height, the craft becomes airborne with 6 m/s upward velocity while
+  keeping its horizontal speed ("keeps its velocity"), flies ballistically
+  (g = 9.81 m/s²) and lands when its y drops to the surface, firing the
+  `LandingSplash` event — the hook for the splash effect/sound that task 6.3 adds.
+  With the default 0.5 m waves the maximum crest-above-rise is 1.0 m, so only big
+  waves/ramps/wave zones (task 4.1) launch — matching the spec threshold. WR64
+  research (research-log 3.3) confirms waves catapulting the craft into the air.
+- **Source:** `specs/watercraft-control/spec.md` "Water surface coupling" scenario;
+  `design/research-log.md` 3.3 entry; `design.md` Decision 4 (coupling contract).
+- **Task:** 3.3

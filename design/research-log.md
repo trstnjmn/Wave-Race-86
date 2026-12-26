@@ -235,3 +235,24 @@ Rules:
   JetskiController (3.3) will use for pitch/roll/bobbing, and that the ≤0.05 m CPU-vs-mesh
   agreement gate (specs/courses-and-water "Low-poly water surface") is what makes the
   craft ride the visible waves. Formula stays design.md Decision 4; no spec conflict.
+
+## 3.3 — Jetski handling: yaw, speed and wave coupling feel
+- **Query:** "Wave Race 64" jetski controls handling turning drift speed review manual
+- **Sources:** https://www.nintendolife.com/reviews/n64/wave-race-64 (2016/2022 review),
+  https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_WaveRace64_EN.pdf
+  (official manual), https://gamefaqs.gamespot.com/n64/199278-wave-race-64/faqs/12009 (FAQ)
+- **Findings:**
+  1. Manual: steering scales with stick deflection — "the farther off center you tilt the
+     Control Stick, the sharper the turn" — and engine power level (0–5, MAX POWER) raises
+     the craft's speed; the B button dampens wave bouncing.
+  2. Nintendo Life: the water is a gameplay driver — "gentle wobble" in chop, waves can
+     throw the rider; "a misjudged aerial movement ... can lead to some spectacular-looking
+     crashes", i.e. waves launch the craft into the air and landings matter.
+  3. GameFAQs FAQ: in WR64 the A/Z trigger is held for throttle and steering authority
+     follows it; our spec replaces that with automatic acceleration (no throttle button),
+     already decided in the 1.5 assumptions-log entry — the spec wins, research only
+     informs the feel (yaw proportional to steering, power-scaled top speed).
+- **Applied:** JetskiController (3.3) gets proportional yaw (stick deflection → yaw rate,
+  capped at the spec's 90°/s), power-level-scaled top speed 18→26 m/s, per-frame water
+  height sampling for pitch/roll/bobbing, and an airborne/landing transition when a wave
+  crest rises ≥1.5 m above the craft (spec scenario "Ride a big wave"). No spec conflict.

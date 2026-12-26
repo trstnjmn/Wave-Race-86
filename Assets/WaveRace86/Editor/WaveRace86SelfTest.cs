@@ -58,6 +58,11 @@ public static class WaveRace86SelfTest
         // (defaults, Calm/Normal/Wild presets, non-zero wave origin).
         CheckWaterHeight();
 
+        // Task 3.3: jetski controller — automatic acceleration to 18 m/s within
+        // 2 s, 90°/s yaw cap scaled by the rider ratings, power-based top speed
+        // up to 26 m/s, wave pitch/roll coupling and airborne/landing transitions.
+        CheckJetskiController();
+
         if (s_failures > 0)
         {
             throw new Exception(
@@ -773,6 +778,288 @@ public static class WaveRace86SelfTest
             WaterHeight.Settings = null; // don't leak the shared setting into later tests
             UnityEngine.Object.DestroyImmediate(go);
         }
+    }
+
+    /// <summary>Task 3.3: JetskiController per specs/watercraft-control/spec.md —
+    /// automatic acceleration (no throttle button) to the 18 m/s cruise within 2 s,
+    /// yaw proportional to steering capped at 90°/s and scaled by the Handling/Grip
+    /// ratings (RiderDefinition arrives with task 3.4; the controller carries the
+    /// ratings as 1–5 fields, default 3), grip-scaled lateral drift, power-based top
+    /// speed 18→26 m/s, pitch/roll matching the local wave normal via
+    /// WaterHeight.Sample, and the airborne/landing transition when a crest rises
+    /// ≥1.5 m above the ride height. Batch mode never runs Update, so every check
+    /// drives the public Tick(dt) entry point; assumptions are logged in
+    /// design/assumptions-log.md (task 3.3 entries).</summary>
+    private static void CheckJetskiController()
+    {
+        // --- Power-based top speed table (18 m/s cruise → 26 m/s MAX POWER) ---
+        Check("TopSpeedForPower(0) == 18 m/s (cruise)",
+            Mathf.Approximately(JetskiController.TopSpeedForPower(0), Constants.CruiseSpeed));
+        Check("TopSpeedForPower(5) == 26 m/s (MAX POWER)",
+            Mathf.Approximately(JetskiController.TopSpeedForPower(5), Constants.MaxSpeed));
+        Check("TopSpeedForPower(2) is linear between cruise and max",
+            Mathf.Abs(JetskiController.TopSpeedForPower(2) - 21.2f) <= 0.001f);
+        Check("TopSpeedForPower clamps out-of-range levels",
+            Mathf.Approximately(JetskiController.TopSpeedForPower(-3), 18f)
+            && Mathf.Approximately(JetskiController.TopSpeedForPower(9), 26f));
+
+        const float dt = 1f / 60f;
+
+        // --- Scenario "Start of race": automatic acceleration, no throttle input ---
+        GameObject speedGO = new GameObject("JetskiSpeedSelfTest");
+        try
+        {
+            JetskiController ski = speedGO.AddComponent<JetskiController>();
+            Check("Jetski starts stopped and not airborne",
+                ski.Speed == 0f && !ski.IsAirborne);
+            Check("PowerLevel clamps to 0..MaxPower",
+                ClampProbe(ski));
+
+            // No IInputSource at all: the craft still moves forward on its own.
+            float reachedAt = -1f;
+            float elapsed = 0f;
+            for (int i = 0; i < 240 && reachedAt < 0f; i++)
+            {
+                ski.Tick(dt);
+                elapsed += dt;
+                if (ski.Speed >= Constants.CruiseSpeed - 0.001f)
+                {
+                    reachedAt = elapsed;
+                }
+            }
+            Check($"Auto-acceleration reaches 18 m/s within 2 s without throttle " +
+                  $"(reached at {reachedAt:0.00} s)",
+                reachedAt > 0f && reachedAt <= 2f);
+            Check("Cruise speed holds at exactly 18 m/s",
+                Mathf.Abs(ski.Speed - Constants.CruiseSpeed) <= 0.01f);
+
+            // MAX power lifts the cap to 26 m/s.
+            ski.PowerLevel = Constants.MaxPower;
+            for (int i = 0; i < 300; i++)
+            {
+                ski.Tick(dt);
+            }
+            Check("MAX POWER accelerates to 26 m/s",
+                Mathf.Abs(ski.Speed - Constants.MaxSpeed) <= 0.01f);
+            Check("Default 0.5 m waves never trigger the 1.5 m launch",
+                !ski.IsAirborne);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(speedGO);
+        }
+
+        // --- Scenario "Full lock turn": yaw cap, rating scaling and grip drift ---
+        WaterHeight.Settings = MakeWaveSettings(0f, 0.5f, 15f, Vector3.zero); // flat: pure yaw
+        GameObject yawGO = new GameObject("JetskiYawSelfTest");
+        GameObject looseGO = new GameObject("JetskiDriftLooseSelfTest");
+        GameObject tightGO = new GameObject("JetskiDriftTightSelfTest");
+        try
+        {
+            FakeInputSource fake = new FakeInputSource();
+            JetskiController ski = yawGO.AddComponent<JetskiController>();
+            ski.Input = fake;
+            fake.Steer = new Vector2(1f, 0f); // full lock right, default ratings 3/3
+
+            float startHeading = ski.transform.rotation.eulerAngles.y;
+            float maxTickDelta = 0f;
+            float prevHeading = startHeading;
+            for (int i = 0; i < 60; i++)
+            {
+                ski.Tick(dt);
+                float heading = ski.transform.rotation.eulerAngles.y;
+                float delta = heading - prevHeading;
+                if (delta < 0f)
+                {
+                    delta += 360f; // eulerAngles wrap guard
+                }
+                maxTickDelta = Mathf.Max(maxTickDelta, delta);
+                prevHeading = heading;
+            }
+            float totalYaw = prevHeading - startHeading;
+            Check($"Full lock at rating 3/3 turns exactly 90° in 1 s (got {totalYaw:0.00}°)",
+                Mathf.Abs(totalYaw - 90f) <= 0.5f);
+            Check("Yaw rate never exceeds the 90°/s cap",
+                maxTickDelta <= JetskiController.MaxYawRateDegPerSec * dt + 0.01f);
+
+            // Half steering → half the yaw rate.
+            ski.transform.rotation = Quaternion.identity;
+            fake.Steer = new Vector2(0.5f, 0f);
+            for (int i = 0; i < 60; i++)
+            {
+                ski.Tick(dt);
+            }
+            Check("Half steering yields about half the yaw (45°/s)",
+                Mathf.Abs(ski.transform.rotation.eulerAngles.y - 45f) <= 1f);
+
+            // Low ratings (1/1) turn visibly slower than the 3/3 default.
+            ski.transform.rotation = Quaternion.identity;
+            ski.HandlingRating = 1;
+            ski.GripRating = 1;
+            fake.Steer = new Vector2(1f, 0f);
+            for (int i = 0; i < 60; i++)
+            {
+                ski.Tick(dt);
+            }
+            float lowRatingYaw = ski.transform.rotation.eulerAngles.y;
+            Check($"Handling/Grip 1/1 turns slower than the default (got {lowRatingYaw:0.00}°)",
+                lowRatingYaw > 20f && lowRatingYaw < 40f);
+
+            // Scenario "Full lock turn ... drifts laterally according to the Grip
+            // rating": identical crafts (same yaw factor 1.0) except the grip —
+            // loose grip slides outward, tight grip does not drift at all.
+            JetskiController loose = looseGO.AddComponent<JetskiController>();
+            JetskiController tight = tightGO.AddComponent<JetskiController>();
+            loose.HandlingRating = 5;
+            loose.GripRating = 1;
+            tight.HandlingRating = 1;
+            tight.GripRating = 5;
+            loose.Input = fake;
+            tight.Input = fake;
+            fake.Steer = new Vector2(1f, 0f);
+            for (int i = 0; i < 60; i++)
+            {
+                loose.Tick(dt);
+                tight.Tick(dt);
+            }
+            Check("Tight grip (5) has no lateral drift", tight.CurrentDriftSpeed == 0f);
+            Check("Loose grip (1) drifts outward (negative = left when steering right)",
+                loose.CurrentDriftSpeed < 0f
+                && Mathf.Abs(loose.CurrentDriftSpeed
+                    + JetskiController.MaxDriftSpeed * 0.8f) <= 0.01f);
+            Check("Loose grip ends laterally displaced from the tight-grip craft",
+                (loose.transform.position - tight.transform.position).sqrMagnitude > 0.01f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(yawGO);
+            UnityEngine.Object.DestroyImmediate(looseGO);
+            UnityEngine.Object.DestroyImmediate(tightGO);
+        }
+
+        // --- Requirement "Water surface coupling": pitch/roll match the normal ---
+        GameObject waveGO = new GameObject("JetskiWaveSelfTest");
+        try
+        {
+            // Flat water: no tilt, the craft rides y = 0.
+            WaterHeight.Settings = MakeWaveSettings(0f, 0.5f, 15f, Vector3.zero);
+            JetskiController flat = waveGO.AddComponent<JetskiController>();
+            flat.transform.position = new Vector3(1f, 0f, 1f);
+            flat.Tick(0.1f);
+            Check("Flat water: zero pitch and roll, y stays 0",
+                flat.WaterPitchDegrees == 0f && flat.WaterRollDegrees == 0f
+                && Mathf.Abs(flat.transform.position.y) <= 0.001f);
+
+            // Normal waves: pitch/roll equal the finite-difference slopes of
+            // WaterHeight.Sample and the craft's up axis follows the wave normal.
+            WaterHeight.Settings = MakeWaveSettings(0.5f, 0.5f, 15f, Vector3.zero);
+            JetskiController ski = waveGO.AddComponent<JetskiController>();
+            ski.transform.position = new Vector3(3f, 0f, -2f); // faces +z
+            ski.Tick(0.1f);
+            Vector3 pos = ski.transform.position;
+            float time = ski.SimTime;
+            float off = JetskiController.WaterSampleOffset;
+            float gradX = (WaterHeight.Sample(pos.x + off, pos.z, time)
+                         - WaterHeight.Sample(pos.x - off, pos.z, time)) / (2f * off);
+            float gradZ = (WaterHeight.Sample(pos.x, pos.z + off, time)
+                         - WaterHeight.Sample(pos.x, pos.z - off, time)) / (2f * off);
+            float expectedPitch = Mathf.Atan(gradZ) * Mathf.Rad2Deg;  // forward = +z
+            float expectedRoll = Mathf.Atan(gradX) * Mathf.Rad2Deg;   // right = +x
+            Check($"Pitch matches the wave slope (got {ski.WaterPitchDegrees:0.000}, " +
+                  $"expected {expectedPitch:0.000})",
+                Mathf.Abs(ski.WaterPitchDegrees - expectedPitch) <= 0.5f);
+            Check($"Roll matches the wave slope (got {ski.WaterRollDegrees:0.000}, " +
+                  $"expected {expectedRoll:0.000})",
+                Mathf.Abs(ski.WaterRollDegrees - expectedRoll) <= 0.5f);
+            float maxSlopeDeg = Mathf.Atan(0.5f * Mathf.PI * 2f / 15f) * Mathf.Rad2Deg;
+            Check("Pitch/roll stay within the maximum wave slope angle " +
+                  $"({maxSlopeDeg:0.0}° for 0.5 m / 15 m)",
+                Mathf.Abs(ski.WaterPitchDegrees) <= maxSlopeDeg + 0.5f
+                && Mathf.Abs(ski.WaterRollDegrees) <= maxSlopeDeg + 0.5f);
+            Vector3 normal = new Vector3(-gradX, 1f, -gradZ).normalized;
+            Vector3 expectedUp = Vector3.Normalize(
+                normal - Vector3.Dot(normal, Vector3.forward) * Vector3.forward);
+            Check("Craft up axis matches the local wave normal",
+                Vector3.Dot(ski.transform.up, expectedUp) >= 0.999f);
+            Check("Craft rides the water surface (y == WaterHeight.Sample)",
+                Mathf.Abs(pos.y - WaterHeight.Sample(pos.x, pos.z, time)) <= 0.01f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(waveGO);
+        }
+
+        // --- Scenario "Ride a big wave": crest ≥ 1.5 m above → airborne, keeps
+        // velocity, lands with a splash (LandingSplash is the FX/audio hook). ---
+        GameObject airGO = new GameObject("JetskiAirSelfTest");
+        try
+        {
+            WaterHeight.Settings = MakeWaveSettings(2.5f, 0.5f, 15f, Vector3.zero);
+            JetskiController ski = airGO.AddComponent<JetskiController>();
+            ski.transform.rotation = Quaternion.Euler(0f, 90f, 0f); // faces +x
+            ski.transform.position = Vector3.zero;
+
+            bool launched = false;
+            int splashes = 0;
+            ski.Launched += () => launched = true;
+            ski.LandingSplash += () => splashes++;
+
+            // Find a spot on the 2.5 m wave where the surface LaunchLookAhead
+            // metres ahead is ≥ 1.55 m above the ride height at the first tick's
+            // time (margin for the one-tick move before the launch check).
+            float firstTickTime = dt;
+            float launchX = -1f;
+            for (float x = 0f; x < 14f; x += 0.05f)
+            {
+                float height = WaterHeight.Sample(x, 0f, firstTickTime);
+                float ahead = WaterHeight.Sample(x + ski.LaunchLookAhead, 0f, firstTickTime);
+                if (ahead - height >= 1.55f)
+                {
+                    launchX = x;
+                    break;
+                }
+            }
+            Check("A 2.5 m wave contains a ≥1.5 m crest-above-rise spot", launchX >= 0f);
+
+            ski.transform.position = new Vector3(launchX, 0f, 0f);
+            ski.Tick(dt);
+            Check("Crest ≥1.5 m above the ride height launches the craft airborne",
+                ski.IsAirborne && launched);
+            float speedAfterLaunch = ski.Speed;
+            Vector3 launchPos = ski.transform.position;
+            Check("Launch keeps a positive forward speed", speedAfterLaunch > 0f);
+
+            for (int i = 0; i < 600 && splashes == 0; i++)
+            {
+                ski.Tick(dt);
+            }
+            Check("The craft lands back on the water (splash fired exactly once)",
+                splashes == 1 && !ski.IsAirborne);
+            Check("Speed is kept while airborne (no acceleration in the air)",
+                Mathf.Abs(ski.Speed - speedAfterLaunch) <= 0.001f);
+            Check("Landed craft sits on the water surface",
+                Mathf.Abs(ski.transform.position.y -
+                    WaterHeight.Sample(ski.transform.position.x, ski.transform.position.z,
+                        ski.SimTime)) <= 0.05f);
+            Check("Airborne craft kept moving forward (velocity carried the jump)",
+                Vector3.Distance(ski.transform.position, launchPos) > 0.05f);
+        }
+        finally
+        {
+            WaterHeight.Settings = null; // don't leak settings into later tests
+            UnityEngine.Object.DestroyImmediate(airGO);
+        }
+    }
+
+    /// <summary>Checks that the PowerLevel setter clamps to 0..MaxPower.</summary>
+    private static bool ClampProbe(JetskiController ski)
+    {
+        ski.PowerLevel = -3;
+        bool low = ski.PowerLevel == 0;
+        ski.PowerLevel = Constants.MaxPower + 4;
+        bool high = ski.PowerLevel == Constants.MaxPower;
+        ski.PowerLevel = 0;
+        return low && high;
     }
 
     /// <summary>Builds a detached WaveSettings with the given design.md §4 values.</summary>
